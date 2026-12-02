@@ -65,7 +65,8 @@ body::-webkit-scrollbar,
 .q-code::-webkit-scrollbar,
 .guide-table-wrap::-webkit-scrollbar,
 .exam-tabs::-webkit-scrollbar,
-.toolbar-controls::-webkit-scrollbar {
+.toolbar-controls::-webkit-scrollbar,
+.exam-dropdown-menu::-webkit-scrollbar {
   display: none;
 }
 
@@ -130,18 +131,87 @@ button, input, select {
   color: var(--text-muted);
 }
 
-.brand-sub {
+.layout-toggle-btn {
+  padding: 2px 8px;
   font-size: 12px;
+  font-weight: 500;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: transparent;
   color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+
+.layout-toggle-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+  background: var(--surface-subtle);
+}
+
+.topbar-row-tabs.layout-list {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.topbar-row-tabs.layout-dropdown {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.exam-tabs-shell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
 }
 
 .exam-tabs {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.tabs-scroll-btn {
+  flex-shrink: 0;
+  width: 30px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s, opacity 0.12s;
+}
+
+.tabs-scroll-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-subtle);
+}
+
+.tabs-scroll-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
 }
 
 .tab-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 500;
@@ -162,6 +232,105 @@ button, input, select {
   background: var(--accent);
   color: var(--accent-fg);
   border-color: var(--accent);
+}
+
+.exam-dropdown {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.exam-dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 210px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.exam-dropdown-trigger:hover,
+.exam-dropdown-trigger.is-open {
+  border-color: var(--text);
+  background: var(--surface-subtle);
+}
+
+.exam-dropdown-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.exam-dropdown-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exam-dropdown-caret {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.exam-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  min-width: 240px;
+  max-height: 360px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 5px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-theme="dark"] .exam-dropdown-menu {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.exam-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+}
+
+.exam-dropdown-item:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.exam-dropdown-item.active {
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 
 .tab-count {
@@ -550,7 +719,7 @@ button, input, select {
 
 .sidebar {
   position: sticky;
-  top: 108px;
+  top: 136px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -880,6 +1049,20 @@ button, input, select {
     gap: 8px;
   }
 
+  .exam-dropdown {
+    width: 100%;
+  }
+
+  .exam-dropdown-trigger {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .exam-dropdown-menu {
+    width: 100%;
+    min-width: 0;
+  }
+
   .exam-tabs,
   .toolbar-controls {
     flex-wrap: nowrap;
@@ -975,10 +1158,6 @@ button, input, select {
   .brand {
     gap: 6px;
     flex-wrap: wrap;
-  }
-
-  .brand-sub {
-    display: none;
   }
 
   .back-home-btn {

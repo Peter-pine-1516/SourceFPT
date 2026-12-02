@@ -1,4 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { ExamTabsNav } from "./components/ExamTabsNav";
 import { LandingPage } from "./components/LandingPage";
 import { QuestionCard } from "./components/QuestionCard";
 import { StudyGuide } from "./components/StudyGuide";
@@ -13,9 +14,11 @@ import {
 import {
   loadProgress,
   loadSubjectPrefs,
+  loadTabLayout,
   loadTheme,
   saveProgress,
   saveSubjectPrefs,
+  saveTabLayout,
   saveTheme,
 } from "./lib/storage";
 import { getSubjectById, SUBJECTS } from "./lib/subjects";
@@ -41,7 +44,14 @@ function readSubjectIdFromHash() {
   return matched ? matched.id : null;
 }
 
-function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
+function SubjectWorkspace({
+  subject,
+  theme,
+  tabLayout,
+  onToggleTheme,
+  onToggleTabLayout,
+  onBackToHome,
+}) {
   const [answers, setAnswers] = useState(() => loadProgress(subject));
   const [prefs, setPrefs] = useState(() => loadSubjectPrefs(subject));
 
@@ -62,7 +72,6 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
 
   const [toast, setToast] = useState("");
   const toastTimerRef = useRef(null);
-  const examTabsRef = useRef(null);
   const pendingRef = useRef(pendingByUid);
   pendingRef.current = pendingByUid;
   const answersRef = useRef(answers);
@@ -348,14 +357,38 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
 
   const isGuide = hasGuide && activeExamId === "guide";
 
+  const tabItems = useMemo(() => {
+    const list = [];
+    if (hasGuide) {
+      list.push({
+        id: "guide",
+        label: "Lý thuyết",
+        countText: totalGuideChapters > 0 ? `${totalGuideChapters} chương` : "",
+      });
+    }
+    for (const ex of bankData ? bankData.exams : []) {
+      list.push({
+        id: ex.id,
+        label: ex.shortTitle,
+        countText: String(ex.questionUids.length),
+      });
+    }
+    return list;
+  }, [hasGuide, totalGuideChapters, bankData]);
+
+  const handleSelectTab = useCallback(
+    (tabId) => {
+      updatePrefs({ examId: tabId });
+      if (tabId !== "guide") {
+        setCurrentIndex(0);
+        setWrongOnly(false);
+      }
+    },
+    [updatePrefs]
+  );
+
   useEffect(() => {
     setMobilePanelOpen(false);
-    const nav = examTabsRef.current;
-    if (!nav) return;
-    const activeBtn = nav.querySelector(".tab-btn.active");
-    if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
-      activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-    }
   }, [activeExamId]);
 
   return (
@@ -375,7 +408,18 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
               </button>
               <span className="brand-title">{subject.title}</span>
               <span className="brand-badge">{subject.badge}</span>
-              <span className="brand-sub">{subject.subtitle}</span>
+              <button
+                type="button"
+                className="layout-toggle-btn"
+                onClick={onToggleTabLayout}
+                title={
+                  tabLayout === "list"
+                    ? "Đổi thanh chọn đề sang dạng dropdown"
+                    : "Đổi thanh chọn đề sang dạng danh sách 1 dòng"
+                }
+              >
+                Đổi layout
+              </button>
             </div>
 
             <div className="stats-bar">
@@ -402,37 +446,13 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
             </div>
           </div>
 
-          <div className="topbar-row topbar-row-tabs">
-            <nav className="exam-tabs" ref={examTabsRef} aria-label="Chọn bộ đề">
-              {hasGuide ? (
-                <button
-                  type="button"
-                  className={`tab-btn${isGuide ? " active" : ""}`}
-                  onClick={() => updatePrefs({ examId: "guide" })}
-                >
-                  Lý thuyết
-                  {totalGuideChapters > 0 ? (
-                    <span className="tab-count">{totalGuideChapters} chương</span>
-                  ) : null}
-                </button>
-              ) : null}
-
-              {(bankData ? bankData.exams : []).map((ex) => (
-                <button
-                  key={ex.id}
-                  type="button"
-                  className={`tab-btn${ex.id === activeExamId ? " active" : ""}`}
-                  onClick={() => {
-                    updatePrefs({ examId: ex.id });
-                    setCurrentIndex(0);
-                    setWrongOnly(false);
-                  }}
-                >
-                  {ex.shortTitle}
-                  <span className="tab-count">{ex.questionUids.length}</span>
-                </button>
-              ))}
-            </nav>
+          <div className={`topbar-row topbar-row-tabs layout-${tabLayout}`}>
+            <ExamTabsNav
+              items={tabItems}
+              activeId={activeExamId}
+              layout={tabLayout}
+              onSelect={handleSelectTab}
+            />
 
             <div className="toolbar-controls">
               {!isGuide ? (
@@ -697,6 +717,7 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
 
 export function App() {
   const [theme, setTheme] = useState(() => loadTheme());
+  const [tabLayout, setTabLayout] = useState(() => loadTabLayout());
   const [selectedSubjectId, setSelectedSubjectId] = useState(() => readSubjectIdFromHash());
 
   useEffect(() => {
@@ -726,6 +747,14 @@ export function App() {
     setTheme((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       saveTheme(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleTabLayout = useCallback(() => {
+    setTabLayout((prev) => {
+      const next = prev === "list" ? "dropdown" : "list";
+      saveTabLayout(next);
       return next;
     });
   }, []);
@@ -761,7 +790,9 @@ export function App() {
       key={selectedSubject.id}
       subject={selectedSubject}
       theme={theme}
+      tabLayout={tabLayout}
       onToggleTheme={handleToggleTheme}
+      onToggleTabLayout={handleToggleTabLayout}
       onBackToHome={handleBackToHome}
     />
   );
