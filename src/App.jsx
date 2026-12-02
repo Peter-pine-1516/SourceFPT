@@ -359,13 +359,6 @@ function SubjectWorkspace({
 
   const tabItems = useMemo(() => {
     const list = [];
-    if (hasGuide) {
-      list.push({
-        id: "guide",
-        label: "Lý thuyết",
-        countText: totalGuideChapters > 0 ? `${totalGuideChapters} chương` : "",
-      });
-    }
     for (const ex of bankData ? bankData.exams : []) {
       list.push({
         id: ex.id,
@@ -374,7 +367,7 @@ function SubjectWorkspace({
       });
     }
     return list;
-  }, [hasGuide, totalGuideChapters, bankData]);
+  }, [bankData]);
 
   const handleSelectTab = useCallback(
     (tabId) => {
@@ -408,6 +401,18 @@ function SubjectWorkspace({
               </button>
               <span className="brand-title">{subject.title}</span>
               <span className="brand-badge">{subject.badge}</span>
+              {hasGuide ? (
+                <button
+                  type="button"
+                  className={`guide-top-btn${isGuide ? " active" : ""}`}
+                  onClick={() => handleSelectTab("guide")}
+                >
+                  Lý thuyết
+                  {totalGuideChapters > 0 ? (
+                    <span className="tab-count">{totalGuideChapters} chương</span>
+                  ) : null}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="layout-toggle-btn"

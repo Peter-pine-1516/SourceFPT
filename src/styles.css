@@ -131,8 +131,9 @@ button, input, select {
   color: var(--text-muted);
 }
 
+.guide-top-btn,
 .layout-toggle-btn {
-  padding: 2px 8px;
+  padding: 3px 9px;
   font-size: 12px;
   font-weight: 500;
   border-radius: 5px;
@@ -144,10 +145,17 @@ button, input, select {
   transition: border-color 0.12s, color 0.12s, background 0.12s;
 }
 
+.guide-top-btn:hover,
 .layout-toggle-btn:hover {
   border-color: var(--border-strong);
   color: var(--text);
   background: var(--surface-subtle);
+}
+
+.guide-top-btn.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
 }
 
 .topbar-row-tabs.layout-list {
@@ -273,6 +281,10 @@ button, input, select {
 .exam-dropdown-label {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.exam-dropdown-label.is-placeholder {
+  color: var(--text-muted);
 }
 
 .exam-dropdown-caret {

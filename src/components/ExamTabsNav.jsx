@@ -6,7 +6,7 @@ export function ExamTabsNav({ items, activeId, layout, onSelect }) {
   const [scrollState, setScrollState] = useState({ left: false, right: false });
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const activeItem = items.find((item) => item.id === activeId) || items[0] || null;
+  const activeItem = items.find((item) => item.id === activeId) || null;
 
   const updateScrollState = useCallback(() => {
     const el = scrollRef.current;
@@ -100,7 +100,11 @@ export function ExamTabsNav({ items, activeId, layout, onSelect }) {
           aria-label="Chọn bộ đề"
         >
           <span className="exam-dropdown-current">
-            <span className="exam-dropdown-label">{activeItem ? activeItem.label : "Chọn đề"}</span>
+            <span
+              className={`exam-dropdown-label${!activeItem ? " is-placeholder" : ""}`}
+            >
+              {activeItem ? activeItem.label : "Chọn bộ đề"}
+            </span>
             {activeItem && activeItem.countText ? (
               <span className="tab-count">{activeItem.countText}</span>
             ) : null}
