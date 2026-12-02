@@ -58,9 +58,11 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
   const [openImages, setOpenImages] = useState({});
   const [questionOrderMap, setQuestionOrderMap] = useState({});
   const [optionOrderMap, setOptionOrderMap] = useState({});
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   const [toast, setToast] = useState("");
   const toastTimerRef = useRef(null);
+  const examTabsRef = useRef(null);
   const pendingRef = useRef(pendingByUid);
   pendingRef.current = pendingByUid;
   const answersRef = useRef(answers);
@@ -346,6 +348,16 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
 
   const isGuide = hasGuide && activeExamId === "guide";
 
+  useEffect(() => {
+    setMobilePanelOpen(false);
+    const nav = examTabsRef.current;
+    if (!nav) return;
+    const activeBtn = nav.querySelector(".tab-btn.active");
+    if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+      activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [activeExamId]);
+
   return (
     <>
       <header className="topbar">
@@ -390,8 +402,8 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
             </div>
           </div>
 
-          <div className="topbar-row">
-            <nav className="exam-tabs" aria-label="Chọn bộ đề">
+          <div className="topbar-row topbar-row-tabs">
+            <nav className="exam-tabs" ref={examTabsRef} aria-label="Chọn bộ đề">
               {hasGuide ? (
                 <button
                   type="button"
@@ -506,7 +518,7 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
         </div>
       </header>
 
-      <main className="layout">
+      <main className={`layout${!isGuide && prefs.viewMode === "single" ? " has-single-nav" : ""}`}>
         <section className="questions-col">
           {isLoadingData ? (
             <div className="empty-state">Đang tải dữ liệu ôn tập...</div>
@@ -538,19 +550,26 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
                   type="button"
                   className="nav-btn"
                   disabled={safeCurrentIndex === 0}
-                  onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                  onClick={() => {
+                    setCurrentIndex((i) => Math.max(0, i - 1));
+                    if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                 >
-                  Câu trước
+                  ← Câu trước
                 </button>
+                <span className="single-nav-pos" aria-live="polite">
+                  {safeCurrentIndex + 1} / {orderedQuestions.length}
+                </span>
                 <button
                   type="button"
                   className="nav-btn"
                   disabled={safeCurrentIndex >= orderedQuestions.length - 1}
-                  onClick={() =>
-                    setCurrentIndex((i) => Math.min(orderedQuestions.length - 1, i + 1))
-                  }
+                  onClick={() => {
+                    setCurrentIndex((i) => Math.min(orderedQuestions.length - 1, i + 1));
+                    if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                 >
-                  Câu tiếp
+                  Câu tiếp →
                 </button>
               </div>
             </>
@@ -572,76 +591,98 @@ function SubjectWorkspace({ subject, theme, onToggleTheme, onBackToHome }) {
           )}
         </section>
 
-        <aside className="sidebar">
-          <input
-            type="search"
-            className="search-input"
-            placeholder="Tìm từ khoá câu hỏi / đáp án..."
-            autoComplete="off"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentIndex(0);
-            }}
-          />
+        <aside className={`sidebar${mobilePanelOpen ? " is-open" : ""}`}>
+          <div className="sidebar-head">
+            <input
+              type="search"
+              className="search-input"
+              placeholder={isGuide ? "Tìm trong lý thuyết..." : "Tìm từ khoá câu hỏi / đáp án..."}
+              autoComplete="off"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentIndex(0);
+              }}
+            />
 
-          <div className="palette-title">
-            <span>{isGuide ? "Mục lục nhanh" : "Danh sách câu"}</span>
-            <span>{isGuide ? `${parsedGuide.toc.length} mục` : `${orderedQuestions.length} câu`}</span>
+            <button
+              type="button"
+              className={`chip-btn mobile-panel-toggle${mobilePanelOpen ? " active" : ""}`}
+              onClick={() => setMobilePanelOpen((prev) => !prev)}
+              aria-expanded={mobilePanelOpen}
+            >
+              <span>
+                {isGuide
+                  ? `Mục lục (${parsedGuide.toc.length})`
+                  : `Danh sách (${orderedQuestions.length})`}
+              </span>
+              <span aria-hidden="true">{mobilePanelOpen ? "▴" : "▾"}</span>
+            </button>
           </div>
 
-          {isGuide ? (
-            <div className="toc-list">
-              {parsedGuide.toc.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="toc-btn"
-                  onClick={() => {
-                    const el = document.getElementById(item.id);
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                >
-                  {item.title}
-                </button>
-              ))}
+          <div className="sidebar-body">
+            <div className="palette-title">
+              <span>{isGuide ? "Mục lục nhanh" : "Danh sách câu"}</span>
+              <span>
+                {isGuide ? `${parsedGuide.toc.length} mục` : `${orderedQuestions.length} câu`}
+              </span>
             </div>
-          ) : (
-            <div className="palette-grid">
-              {orderedQuestions.map((q, idx) => {
-                let cls = "p-cell";
-                if (q.attempt) {
-                  cls += q.attempt.isCorrect ? " p-correct" : " p-wrong";
-                }
-                if (prefs.viewMode === "single" && idx === safeCurrentIndex) {
-                  cls += " p-current";
-                }
 
-                return (
+            {isGuide ? (
+              <div className="toc-list">
+                {parsedGuide.toc.map((item) => (
                   <button
-                    key={q.uid}
+                    key={item.id}
                     type="button"
-                    className={cls}
+                    className="toc-btn"
                     onClick={() => {
-                      setCurrentIndex(idx);
-                      if (prefs.viewMode === "list") {
-                        const el = document.getElementById(`qcard-${q.uid}`);
-                        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-                      }
+                      setMobilePanelOpen(false);
+                      const el = document.getElementById(item.id);
+                      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
                     }}
                   >
-                    {idx + 1}
+                    {item.title}
                   </button>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            ) : (
+              <div className="palette-grid">
+                {orderedQuestions.map((q, idx) => {
+                  let cls = "p-cell";
+                  if (q.attempt) {
+                    cls += q.attempt.isCorrect ? " p-correct" : " p-wrong";
+                  }
+                  if (prefs.viewMode === "single" && idx === safeCurrentIndex) {
+                    cls += " p-current";
+                  }
 
-          {!isGuide && prefs.viewMode === "single" ? (
-            <div className="shortcut-hint">
-              Phím tắt: <b>1-4</b> hoặc <b>A-D</b> để chọn | Phím mũi tên <b>Trái / Phải</b> để chuyển câu
-            </div>
-          ) : null}
+                  return (
+                    <button
+                      key={q.uid}
+                      type="button"
+                      className={cls}
+                      onClick={() => {
+                        setCurrentIndex(idx);
+                        setMobilePanelOpen(false);
+                        if (prefs.viewMode === "list") {
+                          const el = document.getElementById(`qcard-${q.uid}`);
+                          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }
+                      }}
+                    >
+                      {idx + 1}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {!isGuide && prefs.viewMode === "single" ? (
+              <div className="shortcut-hint">
+                Phím tắt: <b>1-4</b> hoặc <b>A-D</b> để chọn | Phím mũi tên <b>Trái / Phải</b> để chuyển câu
+              </div>
+            ) : null}
+          </div>
         </aside>
       </main>
 
