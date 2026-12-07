@@ -122,6 +122,7 @@ export function loadSubjectPrefs(subject) {
       shuffleQuestions: Boolean(saved.shuffleQuestions),
       shuffleOptions: Boolean(saved.shuffleOptions),
       showAnswers: Boolean(saved.showAnswers),
+      showTips: Boolean(saved.showTips),
     };
   }
 
@@ -131,6 +132,7 @@ export function loadSubjectPrefs(subject) {
     shuffleQuestions: false,
     shuffleOptions: false,
     showAnswers: false,
+    showTips: false,
   };
 }
 

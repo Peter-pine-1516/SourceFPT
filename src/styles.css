@@ -18,6 +18,10 @@
   --wrong-border: #ef4444;
   --wrong-text: #991b1b;
 
+  --tip-bg: #fffbeb;
+  --tip-border: #f59e0b;
+  --tip-text: #92400e;
+
   --code-bg: #f4f4f5;
   --radius: 10px;
   --radius-sm: 7px;
@@ -42,6 +46,10 @@
   --wrong-bg: rgba(239, 68, 68, 0.14);
   --wrong-border: #ef4444;
   --wrong-text: #fca5a5;
+
+  --tip-bg: rgba(245, 158, 11, 0.14);
+  --tip-border: #f59e0b;
+  --tip-text: #fcd34d;
 
   --code-bg: #18181c;
 }
@@ -389,6 +397,13 @@ button, input, select {
   font-weight: 600;
 }
 
+.chip-btn.tip-toggle.active {
+  border-color: var(--tip-border);
+  background: var(--tip-bg);
+  color: var(--tip-text);
+  font-weight: 600;
+}
+
 .chip-btn.danger:hover {
   border-color: var(--wrong-border);
   color: var(--wrong-border);
@@ -647,6 +662,47 @@ button, input, select {
 
 .fb-status-wrong {
   color: var(--wrong-border);
+}
+
+.q-tip-box,
+.fb-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--tip-border);
+  background: var(--tip-bg);
+  color: var(--tip-text);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.q-tip-box {
+  margin-bottom: 14px;
+}
+
+.fb-tip {
+  margin-bottom: 8px;
+}
+
+.fb-tip-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--tip-border);
+  color: #18181b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin-top: 1px;
+}
+
+.fb-tip-text {
+  flex: 1;
+  font-weight: 500;
+  word-break: break-word;
 }
 
 .fb-explain {

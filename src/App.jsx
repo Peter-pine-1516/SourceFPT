@@ -170,6 +170,11 @@ function SubjectWorkspace({
     return bankData.exams.find((e) => e.id === activeExamId) || null;
   }, [bankData, activeExamId]);
 
+  const examHasTips = useMemo(() => {
+    if (!bankData || !currentExam) return false;
+    return currentExam.questionUids.some((uid) => Boolean(bankData.questionsByUid.get(uid)?.tip));
+  }, [bankData, currentExam]);
+
   const stats = useMemo(() => {
     if (!bankData || !currentExam) {
       return { correct: 0, wrong: 0, answered: 0, total: 0, accuracyPercent: 0 };
@@ -520,6 +525,22 @@ function SubjectWorkspace({
                     Trộn đáp án
                   </button>
 
+                  {examHasTips ? (
+                    <button
+                      type="button"
+                      className={`chip-btn tip-toggle${prefs.showTips ? " active" : ""}`}
+                      onClick={() =>
+                        updatePrefs((prev) => ({
+                          ...prev,
+                          showTips: !prev.showTips,
+                        }))
+                      }
+                      title="Hiện sẵn mẹo bắt từ khoá ngay dưới đề câu hỏi trước khi chọn đáp án"
+                    >
+                      Hiện mẹo
+                    </button>
+                  ) : null}
+
                   <button
                     type="button"
                     className={`chip-btn reveal${prefs.showAnswers ? " active" : ""}`}
@@ -584,6 +605,7 @@ function SubjectWorkspace({
                 )}
                 pendingPicked={pendingByUid[orderedQuestions[safeCurrentIndex].uid]}
                 showAnswers={prefs.showAnswers}
+                showTips={prefs.showTips}
                 isImageOpen={Boolean(openImages[orderedQuestions[safeCurrentIndex].uid])}
                 onSelectOption={handleSelectOption}
                 onResetQuestion={handleResetQuestion}
@@ -627,6 +649,7 @@ function SubjectWorkspace({
                 displayedOptions={getDisplayedOptions(q, prefs.shuffleOptions, optionOrderMap)}
                 pendingPicked={pendingByUid[q.uid]}
                 showAnswers={prefs.showAnswers}
+                showTips={prefs.showTips}
                 isImageOpen={Boolean(openImages[q.uid])}
                 onSelectOption={handleSelectOption}
                 onResetQuestion={handleResetQuestion}

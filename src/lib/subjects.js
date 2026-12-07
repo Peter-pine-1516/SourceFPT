@@ -12,7 +12,7 @@ export const SUBJECTS = [
     guidePath: "/data/TAI_LIEU_ON_TAP_PRM393.md",
     progressKey: "prm393_progress_v1",
     prefsKey: "prm393_prefs_v1",
-    defaultExamId: "guide",
+    defaultExamId: "",
     legacyMigration: true,
   },
   {
@@ -28,7 +28,7 @@ export const SUBJECTS = [
     guidePath: "/data/TAI_LIEU_ON_TAP_ITE302C.md",
     progressKey: "ite302c_progress_v1",
     prefsKey: "ite302c_prefs_v1",
-    defaultExamId: "guide",
+    defaultExamId: "",
     legacyMigration: false,
   },
 ];

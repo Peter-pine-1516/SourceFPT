@@ -9,6 +9,7 @@ export const QuestionCard = memo(function QuestionCard({
   displayedOptions,
   pendingPicked,
   showAnswers = false,
+  showTips = false,
   isImageOpen,
   onSelectOption,
   onResetQuestion,
@@ -17,6 +18,7 @@ export const QuestionCard = memo(function QuestionCard({
   const attempt = question.attempt;
   const isRevealed = Boolean(attempt) || showAnswers;
   const correctAnswer = attempt ? attempt.correctAnswer : question.correctAnswer || EMPTY_LIST;
+  const tip = question.tip || "";
   const explanation = attempt ? attempt.explanation : question.explanation;
   const imageUrl = attempt ? attempt.imageUrl : question.imageUrl;
   const pending = pendingPicked || EMPTY_LIST;
@@ -61,6 +63,13 @@ export const QuestionCard = memo(function QuestionCard({
       {question.image ? (
         <div className="q-figure">
           <img src={question.image} alt={`Minh hoạ câu ${question.number}`} loading="lazy" />
+        </div>
+      ) : null}
+
+      {!isRevealed && showTips && tip ? (
+        <div className="q-tip-box">
+          <span className="fb-tip-badge">Mẹo nhớ</span>
+          <span className="fb-tip-text">{tip}</span>
         </div>
       ) : null}
 
@@ -111,6 +120,12 @@ export const QuestionCard = memo(function QuestionCard({
                   : `Chưa đúng — Đáp án đúng: ${correctLabels}`}
             </span>
           </div>
+          {tip ? (
+            <div className="fb-tip">
+              <span className="fb-tip-badge">Mẹo nhớ</span>
+              <span className="fb-tip-text">{tip}</span>
+            </div>
+          ) : null}
           {explanation ? <div className="fb-explain">{explanation}</div> : null}
           {attempt || imageUrl ? (
             <div className="fb-actions">

@@ -8,10 +8,10 @@ const FPT_TERM_RE = /\b(SP|SU|FA)(\d{2})\b/i;
 function getFptExamSortTuple(rawExam) {
   const label = `${rawExam.shortTitle || ""} ${rawExam.title || ""} ${rawExam.id || ""}`;
   const match = label.match(FPT_TERM_RE);
-  const term = match ? FPT_TERM_RANK[match[1].toUpperCase()] || 99 : 99;
-  const year = match ? parseInt(match[2], 10) : 99;
+  const term = match ? FPT_TERM_RANK[match[1].toUpperCase()] || -1 : -1;
+  const year = match ? parseInt(match[2], 10) : -1;
 
-  // Thứ tự chuẩn trong 1 học kỳ FPT:
+  // Thứ tự chuẩn trong 1 học kỳ FPT (từ sớm đến muộn):
   // 1. Kỳ chính (10 tuần) - FE
   // 2. Kỳ chính - RE (thi lại sau FE)
   // 3. Block 5 (cuối kỳ) - B5 - FE
@@ -23,13 +23,13 @@ function getFptExamSortTuple(rawExam) {
   return [year, term, stage];
 }
 
-function sortExamsChronologically(rawExams) {
+function sortExamsNewestFirst(rawExams) {
   return (rawExams || []).slice().sort((a, b) => {
     const [ya, ta, sa] = getFptExamSortTuple(a);
     const [yb, tb, sb] = getFptExamSortTuple(b);
-    if (ya !== yb) return ya - yb;
-    if (ta !== tb) return ta - tb;
-    if (sa !== sb) return sa - sb;
+    if (ya !== yb) return yb - ya;
+    if (ta !== tb) return tb - ta;
+    if (sa !== sb) return sb - sa;
     return String(a.shortTitle || a.id).localeCompare(String(b.shortTitle || b.id));
   });
 }
@@ -60,7 +60,7 @@ export function buildQuestionBank(raw) {
   const uniqueIndexByKey = new Map();
   const uniqueQuestions = [];
 
-  for (const rawExam of sortExamsChronologically(raw.exams)) {
+  for (const rawExam of sortExamsNewestFirst(raw.exams)) {
     const examUids = [];
 
     for (const rq of rawExam.questions || []) {
@@ -90,6 +90,7 @@ export function buildQuestionBank(raw) {
           image: rq.image || null,
           options: rq.options || {},
           answer,
+          tip: rq.tip || "",
           explanation: rq.explanation || "",
         });
       }
@@ -108,6 +109,7 @@ export function buildQuestionBank(raw) {
         image: rq.image || null,
         options: rq.options || {},
         answer,
+        tip: rq.tip || "",
         explanation: rq.explanation || "",
       };
 
@@ -184,6 +186,7 @@ export function computeExamStats(exam, questionsByUid, answers) {
 function matchesKeyword(q, kwLower) {
   if (q.question.toLowerCase().includes(kwLower)) return true;
   if (q.code && q.code.toLowerCase().includes(kwLower)) return true;
+  if (q.tip && q.tip.toLowerCase().includes(kwLower)) return true;
   return Object.values(q.options).some((text) => String(text).toLowerCase().includes(kwLower));
 }
 
@@ -220,6 +223,7 @@ export function getFilteredQuestions(exam, questionsByUid, answers, { wrongOnly,
       image: q.image,
       options: q.options,
       correctAnswer: q.answer,
+      tip: q.tip || "",
       explanation: q.explanation,
       imageUrl,
       attempt: hasAttempt
