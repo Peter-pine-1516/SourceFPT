@@ -382,6 +382,13 @@ button, input, select {
   background: var(--surface-subtle);
 }
 
+.chip-btn.reveal.active {
+  border-color: var(--correct-border);
+  background: var(--correct-bg);
+  color: var(--correct-text);
+  font-weight: 600;
+}
+
 .chip-btn.danger:hover {
   border-color: var(--wrong-border);
   color: var(--wrong-border);

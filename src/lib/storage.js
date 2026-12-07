@@ -121,6 +121,7 @@ export function loadSubjectPrefs(subject) {
       viewMode: saved.viewMode === "list" ? "list" : "single",
       shuffleQuestions: Boolean(saved.shuffleQuestions),
       shuffleOptions: Boolean(saved.shuffleOptions),
+      showAnswers: Boolean(saved.showAnswers),
     };
   }
 
@@ -129,6 +130,7 @@ export function loadSubjectPrefs(subject) {
     viewMode: "single",
     shuffleQuestions: false,
     shuffleOptions: false,
+    showAnswers: false,
   };
 }
 

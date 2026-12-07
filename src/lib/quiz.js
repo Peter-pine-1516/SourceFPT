@@ -207,6 +207,8 @@ export function getFilteredQuestions(exam, questionsByUid, answers, { wrongOnly,
       continue;
     }
 
+    const imageUrl = q.folder && (q.altFile || q.file) ? buildImageUrl(q) : null;
+
     out.push({
       uid: q.uid,
       number: q.number,
@@ -217,13 +219,16 @@ export function getFilteredQuestions(exam, questionsByUid, answers, { wrongOnly,
       code: q.code,
       image: q.image,
       options: q.options,
+      correctAnswer: q.answer,
+      explanation: q.explanation,
+      imageUrl,
       attempt: hasAttempt
         ? {
             picked,
             correctAnswer: q.answer,
             isCorrect: isAnswerMatch(q.answer, picked),
             explanation: q.explanation,
-            imageUrl: buildImageUrl(q),
+            imageUrl,
           }
         : null,
     });

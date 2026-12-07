@@ -8,12 +8,17 @@ export const QuestionCard = memo(function QuestionCard({
   totalInList,
   displayedOptions,
   pendingPicked,
+  showAnswers = false,
   isImageOpen,
   onSelectOption,
   onResetQuestion,
   onToggleImage,
 }) {
   const attempt = question.attempt;
+  const isRevealed = Boolean(attempt) || showAnswers;
+  const correctAnswer = attempt ? attempt.correctAnswer : question.correctAnswer || EMPTY_LIST;
+  const explanation = attempt ? attempt.explanation : question.explanation;
+  const imageUrl = attempt ? attempt.imageUrl : question.imageUrl;
   const pending = pendingPicked || EMPTY_LIST;
   const need = question.chooseCount || 1;
 
@@ -27,8 +32,8 @@ export const QuestionCard = memo(function QuestionCard({
       ? `${question.sources[0]} - lặp ${question.sources.length} đề`
       : `${question.examTitle} - #${question.number}`;
 
-  const correctLabels = attempt
-    ? attempt.correctAnswer.map((k) => origToDisplay[k] || k).join(", ")
+  const correctLabels = isRevealed
+    ? correctAnswer.map((k) => origToDisplay[k] || k).join(", ")
     : "";
 
   return (
@@ -64,15 +69,13 @@ export const QuestionCard = memo(function QuestionCard({
           let cls = "opt-btn";
           let mark = "";
 
-          if (attempt) {
-            const isTrue = attempt.correctAnswer.includes(opt.origKey);
-            const wasPicked = attempt.picked.includes(opt.origKey);
+          if (isRevealed) {
+            const isTrue = correctAnswer.includes(opt.origKey);
+            const wasPicked = attempt ? attempt.picked.includes(opt.origKey) : false;
             if (isTrue) {
               cls += " is-correct";
-              mark = "Đúng";
             } else if (wasPicked) {
               cls += " is-wrong";
-              mark = "Sai";
             } else {
               cls += " is-dimmed";
             }
@@ -86,7 +89,7 @@ export const QuestionCard = memo(function QuestionCard({
               key={opt.origKey}
               type="button"
               className={cls}
-              disabled={Boolean(attempt)}
+              disabled={isRevealed}
               onClick={() => onSelectOption(question, opt.origKey)}
             >
               <span className="opt-key">{opt.displayLabel}</span>
@@ -97,41 +100,51 @@ export const QuestionCard = memo(function QuestionCard({
         })}
       </div>
 
-      {attempt ? (
-        <div className={`feedback ${attempt.isCorrect ? "fb-correct" : "fb-wrong"}`}>
+      {isRevealed ? (
+        <div className={`feedback ${!attempt || attempt.isCorrect ? "fb-correct" : "fb-wrong"}`}>
           <div className="fb-header">
-            <span className={attempt.isCorrect ? "fb-status-correct" : "fb-status-wrong"}>
-              {attempt.isCorrect ? "Chính xác" : `Chưa đúng — Đáp án đúng: ${correctLabels}`}
+            <span className={!attempt || attempt.isCorrect ? "fb-status-correct" : "fb-status-wrong"}>
+              {!attempt
+                ? `Đáp án đúng: ${correctLabels}`
+                : attempt.isCorrect
+                  ? "Chính xác"
+                  : `Chưa đúng — Đáp án đúng: ${correctLabels}`}
             </span>
           </div>
-          {attempt.explanation ? <div className="fb-explain">{attempt.explanation}</div> : null}
-          <div className="fb-actions">
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => onResetQuestion(question.uid)}
-            >
-              Làm lại câu này
-            </button>
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => onToggleImage(question.uid)}
-            >
-              {isImageOpen ? "Ẩn ảnh đề gốc" : "Xem ảnh đề gốc"}
-            </button>
-          </div>
-          {isImageOpen ? (
+          {explanation ? <div className="fb-explain">{explanation}</div> : null}
+          {attempt || imageUrl ? (
+            <div className="fb-actions">
+              {attempt ? (
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => onResetQuestion(question.uid)}
+                >
+                  Làm lại câu này
+                </button>
+              ) : null}
+              {imageUrl ? (
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => onToggleImage(question.uid)}
+                >
+                  {isImageOpen ? "Ẩn ảnh đề gốc" : "Xem ảnh đề gốc"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {isImageOpen && imageUrl ? (
             <div className="orig-img-wrap">
               <a
-                href={attempt.imageUrl}
+                href={imageUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="orig-img-link"
                 title="Mở ảnh gốc kích thước đầy đủ trong tab mới"
               >
                 <img
-                  src={attempt.imageUrl}
+                  src={imageUrl}
                   alt={`Ảnh gốc câu ${question.number}`}
                   loading="lazy"
                 />

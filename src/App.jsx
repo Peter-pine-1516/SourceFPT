@@ -237,7 +237,7 @@ function SubjectWorkspace({
 
   const handleSelectOption = useCallback(
     (q, origKey) => {
-      if (q.attempt) return;
+      if (q.attempt || prefs.showAnswers) return;
       const need = q.chooseCount || 1;
 
       if (need === 1) {
@@ -271,7 +271,7 @@ function SubjectWorkspace({
         return nextPending;
       });
     },
-    [subject]
+    [subject, prefs.showAnswers]
   );
 
   const handleResetQuestion = useCallback(
@@ -324,7 +324,7 @@ function SubjectWorkspace({
 
       const key = e.key.toUpperCase();
       const dispOpts = getDisplayedOptions(q, prefs.shuffleOptions, optionOrderMap);
-      if (key in KEY_TO_INDEX && dispOpts[KEY_TO_INDEX[key]]) {
+      if (!prefs.showAnswers && key in KEY_TO_INDEX && dispOpts[KEY_TO_INDEX[key]]) {
         e.preventDefault();
         handleSelectOption(q, dispOpts[KEY_TO_INDEX[key]].origKey);
         return;
@@ -349,6 +349,7 @@ function SubjectWorkspace({
     activeExamId,
     prefs.viewMode,
     prefs.shuffleOptions,
+    prefs.showAnswers,
     orderedQuestions,
     safeCurrentIndex,
     optionOrderMap,
@@ -521,6 +522,23 @@ function SubjectWorkspace({
 
                   <button
                     type="button"
+                    className={`chip-btn reveal${prefs.showAnswers ? " active" : ""}`}
+                    onClick={() => {
+                      if (!prefs.showAnswers && wrongOnly && stats.wrong === 0) {
+                        setWrongOnly(false);
+                      }
+                      updatePrefs((prev) => ({
+                        ...prev,
+                        showAnswers: !prev.showAnswers,
+                      }));
+                    }}
+                    title="Hiện sẵn đáp án đúng và giải thích của bộ đề mà không cần chọn trước"
+                  >
+                    Xem kết quả
+                  </button>
+
+                  <button
+                    type="button"
                     className="chip-btn danger"
                     onClick={handleResetExam}
                     title="Xoá kết quả đã làm của bộ đề hiện tại"
@@ -565,6 +583,7 @@ function SubjectWorkspace({
                   optionOrderMap
                 )}
                 pendingPicked={pendingByUid[orderedQuestions[safeCurrentIndex].uid]}
+                showAnswers={prefs.showAnswers}
                 isImageOpen={Boolean(openImages[orderedQuestions[safeCurrentIndex].uid])}
                 onSelectOption={handleSelectOption}
                 onResetQuestion={handleResetQuestion}
@@ -607,6 +626,7 @@ function SubjectWorkspace({
                 totalInList={orderedQuestions.length}
                 displayedOptions={getDisplayedOptions(q, prefs.shuffleOptions, optionOrderMap)}
                 pendingPicked={pendingByUid[q.uid]}
+                showAnswers={prefs.showAnswers}
                 isImageOpen={Boolean(openImages[q.uid])}
                 onSelectOption={handleSelectOption}
                 onResetQuestion={handleResetQuestion}
