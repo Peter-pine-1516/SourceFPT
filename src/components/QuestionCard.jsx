@@ -120,7 +120,9 @@ export const QuestionCard = memo(function QuestionCard({
                 ? `Đáp án đúng: ${correctLabels}`
                 : attempt.isCorrect
                   ? "Chính xác"
-                  : `Chưa đúng — Đáp án đúng: ${correctLabels}`}
+                  : isHardcore
+                    ? `Sai ở câu ${indexInList + 1}/${totalInList} — Đáp án đúng: ${correctLabels}`
+                    : `Chưa đúng — Đáp án đúng: ${correctLabels}`}
             </span>
           </div>
           {tip ? (

@@ -74,7 +74,8 @@ body::-webkit-scrollbar,
 .guide-table-wrap::-webkit-scrollbar,
 .exam-tabs::-webkit-scrollbar,
 .toolbar-controls::-webkit-scrollbar,
-.exam-dropdown-menu::-webkit-scrollbar {
+.exam-dropdown-menu::-webkit-scrollbar,
+.ig-nav-list::-webkit-scrollbar {
   display: none;
 }
 
@@ -92,6 +93,206 @@ button, input, select {
   color: inherit;
 }
 
+/* Workspace Shell + Instagram-style Left Rail */
+.workspace-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.ig-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 232px;
+  z-index: 40;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 18px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ig-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ig-brand-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ig-brand-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ig-brand-mobile-actions {
+  display: none;
+  margin-left: auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.ig-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ig-icon-btn:hover {
+  color: var(--text);
+  background: var(--surface-subtle);
+}
+
+.ig-nav-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ig-nav-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 6px 8px;
+  flex-shrink: 0;
+}
+
+.ig-nav-footer {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ig-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+  user-select: none;
+}
+
+.ig-nav-item:hover:not(:disabled) {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.ig-nav-item:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.ig-nav-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ig-nav-item.active {
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.ig-nav-item.active .ig-nav-icon svg {
+  stroke-width: 2.35;
+}
+
+.ig-nav-item.is-hardcore.active {
+  background: var(--wrong-bg);
+  border-color: var(--wrong-border);
+  color: var(--wrong-text);
+}
+
+.ig-nav-item.is-tip.active {
+  background: var(--tip-bg);
+  border-color: var(--tip-border);
+  color: var(--tip-text);
+}
+
+.ig-nav-item.is-reveal.active {
+  background: var(--correct-bg);
+  border-color: var(--correct-border);
+  color: var(--correct-text);
+}
+
+.ig-nav-item.is-danger:hover:not(:disabled) {
+  background: var(--wrong-bg);
+  color: var(--wrong-text);
+}
+
+.ig-nav-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ig-nav-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ig-nav-pill {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ig-nav-pill.is-hot {
+  background: var(--wrong-border);
+  border-color: var(--wrong-border);
+  color: #ffffff;
+}
+
+.app-main-shell {
+  margin-left: 232px;
+  min-width: 0;
+}
+
 .topbar {
   position: sticky;
   top: 0;
@@ -103,79 +304,33 @@ button, input, select {
 .topbar-inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 12px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  padding: 11px 20px;
 }
 
-.topbar-row {
+.topbar-main-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 14px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.topbar-main-bar.layout-list .exam-tabs-shell {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.topbar-main-bar.layout-dropdown .exam-dropdown {
+  flex-shrink: 0;
 }
 
 .brand-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-
-.brand-badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-.guide-top-btn,
-.layout-toggle-btn {
-  padding: 3px 9px;
-  font-size: 12px;
-  font-weight: 500;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
-}
-
-.guide-top-btn:hover,
-.layout-toggle-btn:hover {
-  border-color: var(--border-strong);
-  color: var(--text);
-  background: var(--surface-subtle);
-}
-
-.guide-top-btn.active {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: var(--accent);
-}
-
-.topbar-row-tabs.layout-list {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.topbar-row-tabs.layout-dropdown {
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .exam-tabs-shell {
@@ -427,6 +582,7 @@ button, input, select {
   gap: 14px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .stat-item {
@@ -449,112 +605,59 @@ button, input, select {
   color: var(--wrong-border);
 }
 
-.stat-hardcore strong {
-  color: var(--wrong-border);
-  letter-spacing: 0.03em;
-}
-
-/* Hardcore Mode Banner */
-.hc-banner {
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  padding: 14px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.hc-banner.is-failed {
-  border-color: var(--wrong-border);
-}
-
-.hc-banner.is-won {
-  border-color: var(--correct-border);
-}
-
-.hc-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.hc-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-
-.hc-badge {
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--wrong-border);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.hc-banner.is-won .hc-badge {
-  background: var(--correct-border);
-}
-
-.hc-exam-name {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.hc-progress-text {
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hc-progress-text strong {
-  color: var(--text);
-}
-
-.hc-metrics {
-  display: flex;
+/* Hardcore Topbar HUD & Progress Bar */
+.hc-hud {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
 
-.hc-metric-box {
+.hc-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-sm);
+  padding: 3px 9px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
+.hc-pill.hc-timer.is-failed {
+  border-color: var(--wrong-border);
+  background: var(--wrong-bg);
+  color: var(--wrong-text);
+}
+
+.hc-pill.hc-timer.is-won {
+  border-color: var(--correct-border);
+  background: var(--correct-bg);
+  color: var(--correct-text);
+}
+
+.hc-pill.hc-best {
+  border-color: var(--tip-border);
+  background: var(--tip-bg);
+  color: var(--tip-text);
+}
+
 .hc-metric-label {
   color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.hc-pill.hc-best .hc-metric-label {
+  color: var(--tip-text);
+  opacity: 0.85;
 }
 
 .hc-timer-value,
 .hc-best-value {
   font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--text);
-}
-
-.hc-best-box {
-  border-color: var(--tip-border);
-  background: var(--tip-bg);
-}
-
-.hc-best-box .hc-best-value {
-  color: var(--tip-text);
 }
 
 .hc-dot {
@@ -569,6 +672,14 @@ button, input, select {
   animation: hc-pulse 1.1s ease-in-out infinite;
 }
 
+.hc-pill.hc-timer.is-failed .hc-dot {
+  background: var(--wrong-border);
+}
+
+.hc-pill.hc-timer.is-won .hc-dot {
+  background: var(--correct-border);
+}
+
 @keyframes hc-pulse {
   0%, 100% {
     opacity: 1;
@@ -580,74 +691,94 @@ button, input, select {
   }
 }
 
-.hc-restart-mini {
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 0.12s, border-color 0.12s;
-}
-
-.hc-restart-mini:hover {
-  background: var(--surface-subtle);
-  border-color: var(--text);
-}
-
-.hc-bar-track {
+.hc-topbar-progress {
   width: 100%;
-  height: 5px;
-  border-radius: 999px;
+  height: 3px;
   background: var(--surface-subtle);
   overflow: hidden;
 }
 
-.hc-bar-fill {
+.hc-topbar-progress-fill {
   height: 100%;
   background: var(--correct-border);
   transition: width 0.2s ease;
 }
 
-.hc-banner.is-failed .hc-bar-fill {
+.hc-topbar-progress-fill.is-failed {
   background: var(--wrong-border);
 }
 
-.hc-alert {
+/* Hardcore Victory Card & Sidebar Badge */
+.hc-victory-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--correct-border);
+  background: var(--correct-bg);
+  color: var(--correct-text);
+}
+
+.hc-victory-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hc-victory-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.hc-victory-exam {
+  font-weight: 700;
   font-size: 13.5px;
 }
 
-.hc-alert-failed {
-  background: var(--wrong-bg);
-  border: 1px solid var(--wrong-border);
-  color: var(--wrong-text);
+.hc-victory-desc {
+  font-size: 13.5px;
 }
 
-.hc-alert-won {
-  background: var(--correct-bg);
-  border: 1px solid var(--correct-border);
-  color: var(--correct-text);
+.hc-badge {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--wrong-border);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.hc-sidebar-status {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--wrong-border);
+  background: var(--wrong-bg);
+  color: var(--wrong-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .hc-record-pill {
   display: inline-block;
-  margin-right: 7px;
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--tip-border);
   color: #18181b;
   font-size: 11px;
   font-weight: 700;
-  vertical-align: middle;
 }
 
 .hc-prev-record {
@@ -672,7 +803,6 @@ button, input, select {
   opacity: 0.9;
 }
 
-.hc-action-btn.is-danger,
 .hc-inline-restart-btn {
   background: var(--wrong-border);
   color: #ffffff;
@@ -1040,7 +1170,7 @@ button, input, select {
 
 .sidebar {
   position: sticky;
-  top: 136px;
+  top: 82px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1353,21 +1483,132 @@ button, input, select {
   background: var(--surface-subtle);
 }
 
+/* Medium Desktop / Tablet: Instagram 72px icon-only left rail */
+@media (max-width: 1120px) and (min-width: 861px) {
+  .ig-nav {
+    width: 72px;
+    padding: 16px 10px;
+    align-items: center;
+  }
+
+  .ig-nav-brand {
+    justify-content: center;
+    padding: 2px 0 12px;
+    width: 100%;
+  }
+
+  .ig-brand-text,
+  .ig-nav-label,
+  .ig-nav-pill {
+    display: none;
+  }
+
+  .ig-nav-list,
+  .ig-nav-footer {
+    width: 100%;
+    align-items: center;
+  }
+
+  .ig-nav-item {
+    justify-content: center;
+    padding: 11px;
+    width: 46px;
+    height: 46px;
+  }
+
+  .ig-nav-divider {
+    width: 32px;
+  }
+
+  .app-main-shell {
+    margin-left: 72px;
+  }
+
+  .topbar-main-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .topbar-main-bar.layout-list .exam-tabs-shell {
+    flex: 1 1 100%;
+  }
+}
+
 /* Responsive Tablet & Mobile */
 @media (max-width: 860px) {
+  .ig-nav {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px 8px;
+    gap: 8px;
+  }
+
+  .ig-nav-brand {
+    padding: 0 0 8px;
+  }
+
+  .ig-brand-mobile-actions {
+    display: inline-flex;
+  }
+
+  .ig-nav-list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .ig-nav-divider,
+  .ig-nav-footer {
+    display: none;
+  }
+
+  .ig-nav-item {
+    width: auto;
+    flex-shrink: 0;
+    padding: 7px 11px;
+    gap: 7px;
+    border-radius: var(--radius-sm);
+    border-color: var(--border);
+    background: var(--surface);
+    font-size: 12.5px;
+  }
+
+  .ig-nav-icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  .ig-nav-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .app-main-shell {
+    margin-left: 0;
+  }
+
   .topbar {
     position: static;
   }
 
   .topbar-inner {
-    padding: 12px 14px;
-    gap: 8px;
+    padding: 10px 14px;
   }
 
-  .topbar-row-tabs {
+  .topbar-main-bar {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+  }
+
+  .topbar-main-bar.layout-list .exam-tabs-shell {
+    width: 100%;
   }
 
   .exam-dropdown {
@@ -1520,7 +1761,7 @@ button, input, select {
     padding: 16px 14px;
   }
 
-  .hc-banner {
+  .hc-victory-card {
     padding: 12px 14px;
   }
 

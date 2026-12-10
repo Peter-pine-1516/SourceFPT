@@ -17,18 +17,13 @@ export function formatDurationMs(ms) {
   return `${mm}:${ss}.${tenths}`;
 }
 
-export const HardcoreBanner = memo(function HardcoreBanner({
-  examTitle,
+export const HardcoreHud = memo(function HardcoreHud({
   answeredCorrect,
   totalQuestions,
   status,
   runStartAt,
   finalElapsedMs,
   bestMs,
-  prevBestMs,
-  isNewRecord,
-  failedQuestionNumber,
-  onRestart,
 }) {
   const [liveElapsedMs, setLiveElapsedMs] = useState(() =>
     status === "running" && runStartAt ? Math.max(0, Date.now() - runStartAt) : finalElapsedMs
@@ -49,89 +44,66 @@ export const HardcoreBanner = memo(function HardcoreBanner({
   }, [status, runStartAt, finalElapsedMs]);
 
   const displayedMs = status === "running" ? liveElapsedMs : finalElapsedMs;
-  const progressPercent =
-    totalQuestions > 0 ? Math.min(100, Math.round((answeredCorrect / totalQuestions) * 100)) : 0;
 
   return (
-    <div
-      className={`hc-banner${
-        status === "failed" ? " is-failed" : status === "won" ? " is-won" : " is-running"
-      }`}
-    >
-      <div className="hc-top">
-        <div className="hc-info">
-          <span className="hc-badge">HARDCORE</span>
-          <span className="hc-exam-name">{examTitle}</span>
-          <span className="hc-progress-text">
-            Chuỗi đúng: <strong>{answeredCorrect}/{totalQuestions}</strong>
-          </span>
+    <div className="hc-hud">
+      <span className="stat-item stat-correct">
+        Chuỗi: <strong>{answeredCorrect}/{totalQuestions}</strong>
+      </span>
+
+      <span
+        className={`hc-pill hc-timer${
+          status === "failed" ? " is-failed" : status === "won" ? " is-won" : ""
+        }`}
+        title="Thời gian lượt làm hiện tại"
+      >
+        <span className={`hc-dot${status === "running" ? " is-live" : ""}`} aria-hidden="true" />
+        <strong className="hc-timer-value">{formatDurationMs(displayedMs)}</strong>
+      </span>
+
+      <span className="hc-pill hc-best" title="Thành tích hoàn thành 100% nhanh nhất của đề này">
+        <span className="hc-metric-label">Kỷ lục</span>
+        <strong className="hc-best-value">
+          {typeof bestMs === "number" && bestMs > 0 ? formatDurationMs(bestMs) : "--:--.-"}
+        </strong>
+      </span>
+    </div>
+  );
+});
+
+export const HardcoreVictoryCard = memo(function HardcoreVictoryCard({
+  examTitle,
+  totalQuestions,
+  finalElapsedMs,
+  prevBestMs,
+  isNewRecord,
+  onRestart,
+}) {
+  return (
+    <div className="hc-victory-card" role="status">
+      <div className="hc-victory-main">
+        <div className="hc-victory-title-row">
+          {isNewRecord ? <span className="hc-record-pill">KỶ LỤC MỚI</span> : null}
+          <span className="hc-victory-exam">{examTitle}</span>
         </div>
-
-        <div className="hc-metrics">
-          <div className="hc-metric-box hc-timer-box" title="Thời gian lượt làm hiện tại">
-            <span className={`hc-dot${status === "running" ? " is-live" : ""}`} aria-hidden="true" />
-            <span className="hc-metric-label">Thời gian</span>
-            <strong className="hc-timer-value">{formatDurationMs(displayedMs)}</strong>
-          </div>
-
-          <div className="hc-metric-box hc-best-box" title="Thành tích hoàn thành 100% nhanh nhất của đề này">
-            <span className="hc-metric-label">Kỷ lục</span>
-            <strong className="hc-best-value">
-              {typeof bestMs === "number" && bestMs > 0 ? formatDurationMs(bestMs) : "--:--.-"}
-            </strong>
-          </div>
-
-          {status === "running" ? (
-            <button
-              type="button"
-              className="hc-restart-mini"
-              onClick={onRestart}
-              title="Đặt lại đồng hồ và làm lại từ câu 1"
-            >
-              Chơi lại
-            </button>
+        <div className="hc-victory-desc">
+          Hoàn thành tuyệt đối{" "}
+          <strong>
+            {totalQuestions}/{totalQuestions}
+          </strong>{" "}
+          câu trong <strong>{formatDurationMs(finalElapsedMs)}</strong>
+          {isNewRecord && typeof prevBestMs === "number" && prevBestMs > 0 ? (
+            <span className="hc-prev-record">
+              {" "}
+              (nhanh hơn kỷ lục cũ {formatDurationMs(prevBestMs)})
+            </span>
           ) : null}
         </div>
       </div>
 
-      <div className="hc-bar-track" aria-hidden="true">
-        <div className="hc-bar-fill" style={{ width: `${progressPercent}%` }} />
-      </div>
-
-      {status === "failed" ? (
-        <div className="hc-alert hc-alert-failed" role="alert">
-          <div className="hc-alert-msg">
-            <strong>
-              Sai ở câu {failedQuestionNumber || answeredCorrect + 1}/{totalQuestions}!
-            </strong>{" "}
-            Chế độ Hardcore không cho phép sai — bạn bắt buộc phải làm lại từ đầu.
-          </div>
-          <button type="button" className="hc-action-btn is-danger" onClick={onRestart}>
-            Làm lại từ đầu (Enter / Space)
-          </button>
-        </div>
-      ) : null}
-
-      {status === "won" ? (
-        <div className="hc-alert hc-alert-won" role="status">
-          <div className="hc-alert-msg">
-            {isNewRecord ? <span className="hc-record-pill">KỶ LỤC MỚI</span> : null}
-            <strong>
-              Hoàn thành tuyệt đối {totalQuestions}/{totalQuestions} câu trong{" "}
-              {formatDurationMs(finalElapsedMs)}!
-            </strong>
-            {isNewRecord && typeof prevBestMs === "number" && prevBestMs > 0 ? (
-              <span className="hc-prev-record">
-                {" "}
-                (Phá kỷ lục cũ {formatDurationMs(prevBestMs)})
-              </span>
-            ) : null}
-          </div>
-          <button type="button" className="hc-action-btn is-success" onClick={onRestart}>
-            Chơi lại phá kỷ lục
-          </button>
-        </div>
-      ) : null}
+      <button type="button" className="hc-action-btn is-success" onClick={onRestart}>
+        Chơi lại phá kỷ lục
+      </button>
     </div>
   );
 });

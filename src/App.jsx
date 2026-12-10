@@ -1,7 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ExamTabsNav } from "./components/ExamTabsNav";
-import { formatDurationMs, HardcoreBanner } from "./components/HardcoreBanner";
+import { HardcoreHud, HardcoreVictoryCard } from "./components/HardcoreBanner";
 import { LandingPage } from "./components/LandingPage";
+import { LeftNavSidebar } from "./components/LeftNavSidebar";
 import { QuestionCard } from "./components/QuestionCard";
 import { StudyGuide } from "./components/StudyGuide";
 import {
@@ -89,7 +90,6 @@ function SubjectWorkspace({
 
   const [toast, setToast] = useState("");
   const toastTimerRef = useRef(null);
-  const autoAdvanceTimerRef = useRef(null);
   const pendingRef = useRef(pendingByUid);
   pendingRef.current = pendingByUid;
   const answersRef = useRef(answers);
@@ -101,13 +101,6 @@ function SubjectWorkspace({
   const hardcoreRecordsRef = useRef(hardcoreRecords);
   hardcoreRecordsRef.current = hardcoreRecords;
 
-  const clearAutoAdvance = useCallback(() => {
-    if (autoAdvanceTimerRef.current) {
-      clearTimeout(autoAdvanceTimerRef.current);
-      autoAdvanceTimerRef.current = null;
-    }
-  }, []);
-
   const showToast = useCallback((message) => {
     setToast(message);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -117,7 +110,6 @@ function SubjectWorkspace({
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
     };
   }, []);
 
@@ -191,6 +183,9 @@ function SubjectWorkspace({
   );
 
   const hasGuide = Boolean(subject.guidePath);
+  const lastExamIdRef = useRef(
+    prefs.examId && prefs.examId !== "guide" ? prefs.examId : ""
+  );
 
   const activeExamId = useMemo(() => {
     if (hasGuide && prefs.examId === "guide") return "guide";
@@ -199,6 +194,12 @@ function SubjectWorkspace({
       ? prefs.examId
       : bankData.exams[0]?.id || (hasGuide ? "guide" : "");
   }, [hasGuide, prefs.examId, bankData]);
+
+  useEffect(() => {
+    if (activeExamId && activeExamId !== "guide") {
+      lastExamIdRef.current = activeExamId;
+    }
+  }, [activeExamId]);
 
   const currentExam = useMemo(() => {
     if (!bankData || activeExamId === "guide") return null;
@@ -283,7 +284,6 @@ function SubjectWorkspace({
 
   const startFreshHardcoreRun = useCallback(
     (examForRun, overrides = {}) => {
-      clearAutoAdvance();
       const targetExam = examForRun || currentExam;
       const shouldShuffleQ =
         "shuffleQuestions" in overrides ? overrides.shuffleQuestions : prefs.shuffleQuestions;
@@ -326,7 +326,7 @@ function SubjectWorkspace({
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     },
-    [clearAutoAdvance, currentExam, prefs.shuffleQuestions, prefs.shuffleOptions, bankData]
+    [currentExam, prefs.shuffleQuestions, prefs.shuffleOptions, bankData]
   );
 
   const handleRestartHardcore = useCallback(() => {
@@ -335,7 +335,6 @@ function SubjectWorkspace({
 
   const handleToggleHardcore = useCallback(() => {
     if (hardcoreMode) {
-      clearAutoAdvance();
       setHardcoreMode(false);
       setPendingByUid({});
       return;
@@ -343,7 +342,7 @@ function SubjectWorkspace({
     setHardcoreMode(true);
     setWrongOnly(false);
     startFreshHardcoreRun(currentExam);
-  }, [hardcoreMode, clearAutoAdvance, startFreshHardcoreRun, currentExam]);
+  }, [hardcoreMode, startFreshHardcoreRun, currentExam]);
 
   const commitQuestionAnswer = useCallback(
     (q, picked) => {
@@ -367,7 +366,6 @@ function SubjectWorkspace({
       );
 
       if (!correct) {
-        clearAutoAdvance();
         const failedIdx = orderedQuestions.findIndex((item) => item.uid === q.uid);
         const failedRun = {
           ...hardcoreRunRef.current,
@@ -391,7 +389,6 @@ function SubjectWorkspace({
       }
 
       if (totalInExam > 0 && answeredCount >= totalInExam) {
-        clearAutoAdvance();
         const prevBest = hardcoreRecordsRef.current[currentExam.id]?.bestMs ?? null;
         const isNewRecord = prevBest === null || elapsedMs < prevBest;
         if (isNewRecord) {
@@ -418,43 +415,9 @@ function SubjectWorkspace({
         };
         hardcoreRunRef.current = wonRun;
         setHardcoreRun(wonRun);
-        return;
-      }
-
-      if (prefs.viewMode === "single" && orderedQuestions.length > 0) {
-        const curIdx = orderedQuestions.findIndex((item) => item.uid === q.uid);
-        let nextIdx = -1;
-        for (let step = 1; step <= orderedQuestions.length; step++) {
-          const candidate = (Math.max(0, curIdx) + step) % orderedQuestions.length;
-          const candUid = orderedQuestions[candidate]?.uid;
-          if (candUid && !nextHcAns[candUid]) {
-            nextIdx = candidate;
-            break;
-          }
-        }
-        if (nextIdx >= 0) {
-          clearAutoAdvance();
-          autoAdvanceTimerRef.current = setTimeout(() => {
-            autoAdvanceTimerRef.current = null;
-            if (hardcoreRunRef.current.status === "running") {
-              setCurrentIndex(nextIdx);
-              if (window.scrollY > 120) {
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }
-            }
-          }, 220);
-        }
       }
     },
-    [
-      hardcoreMode,
-      subject,
-      bankData,
-      clearAutoAdvance,
-      orderedQuestions,
-      currentExam,
-      prefs.viewMode,
-    ]
+    [hardcoreMode, subject, bankData, orderedQuestions, currentExam]
   );
 
   const handleSelectOption = useCallback(
@@ -575,13 +538,11 @@ function SubjectWorkspace({
       if (e.key === "ArrowRight" || e.key === " ") {
         if (safeCurrentIndex < orderedQuestions.length - 1) {
           e.preventDefault();
-          clearAutoAdvance();
           setCurrentIndex(safeCurrentIndex + 1);
         }
       } else if (e.key === "ArrowLeft") {
         if (safeCurrentIndex > 0) {
           e.preventDefault();
-          clearAutoAdvance();
           setCurrentIndex(safeCurrentIndex - 1);
         }
       }
@@ -595,7 +556,6 @@ function SubjectWorkspace({
     hardcoreRun.status,
     startFreshHardcoreRun,
     currentExam,
-    clearAutoAdvance,
     prefs.viewMode,
     prefs.shuffleOptions,
     prefs.showAnswers,
@@ -624,7 +584,6 @@ function SubjectWorkspace({
       updatePrefs({ examId: tabId });
       if (tabId === "guide") {
         if (hardcoreMode) {
-          clearAutoAdvance();
           setHardcoreMode(false);
         }
         return;
@@ -636,264 +595,192 @@ function SubjectWorkspace({
         startFreshHardcoreRun(nextExam);
       }
     },
-    [updatePrefs, hardcoreMode, clearAutoAdvance, bankData, startFreshHardcoreRun]
+    [updatePrefs, hardcoreMode, bankData, startFreshHardcoreRun]
   );
 
   const currentBestMs = currentExam ? hardcoreRecords[currentExam.id]?.bestMs ?? null : null;
+
+  const handleSelectQuizMode = useCallback(() => {
+    if (!isGuide) return;
+    const fallbackExamId =
+      (lastExamIdRef.current && bankData?.exams.some((e) => e.id === lastExamIdRef.current)
+        ? lastExamIdRef.current
+        : bankData?.exams[0]?.id) || "";
+    if (fallbackExamId) {
+      handleSelectTab(fallbackExamId);
+    }
+  }, [isGuide, bankData, handleSelectTab]);
+
+  const handleToggleViewMode = useCallback(() => {
+    updatePrefs((prev) => ({
+      ...prev,
+      viewMode: prev.viewMode === "single" ? "list" : "single",
+    }));
+  }, [updatePrefs]);
+
+  const handleToggleWrongOnly = useCallback(() => {
+    setWrongOnly((prev) => !prev);
+    setCurrentIndex(0);
+  }, []);
+
+  const handleToggleShuffleQuestions = useCallback(() => {
+    const nextShuffle = !prefs.shuffleQuestions;
+    setQuestionOrderMap({});
+    setCurrentIndex(0);
+    updatePrefs((prev) => ({
+      ...prev,
+      shuffleQuestions: nextShuffle,
+    }));
+    if (hardcoreMode) {
+      startFreshHardcoreRun(currentExam, { shuffleQuestions: nextShuffle });
+    }
+  }, [prefs.shuffleQuestions, updatePrefs, hardcoreMode, startFreshHardcoreRun, currentExam]);
+
+  const handleToggleShuffleOptions = useCallback(() => {
+    const nextShuffleOpt = !prefs.shuffleOptions;
+    setOptionOrderMap({});
+    updatePrefs((prev) => ({
+      ...prev,
+      shuffleOptions: nextShuffleOpt,
+    }));
+    if (hardcoreMode) {
+      startFreshHardcoreRun(currentExam, { shuffleOptions: nextShuffleOpt });
+    }
+  }, [prefs.shuffleOptions, updatePrefs, hardcoreMode, startFreshHardcoreRun, currentExam]);
+
+  const handleToggleShowTips = useCallback(() => {
+    updatePrefs((prev) => ({
+      ...prev,
+      showTips: !prev.showTips,
+    }));
+  }, [updatePrefs]);
+
+  const handleToggleShowAnswers = useCallback(() => {
+    if (!prefs.showAnswers && wrongOnly && stats.wrong === 0) {
+      setWrongOnly(false);
+    }
+    updatePrefs((prev) => ({
+      ...prev,
+      showAnswers: !prev.showAnswers,
+    }));
+  }, [prefs.showAnswers, wrongOnly, stats.wrong, updatePrefs]);
 
   useEffect(() => {
     setMobilePanelOpen(false);
   }, [activeExamId]);
 
   return (
-    <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="topbar-row">
-            <div className="brand">
-              <button
-                type="button"
-                className="back-home-btn"
-                onClick={onBackToHome}
-                title="Quay lại chọn môn học"
-                aria-label="Quay lại chọn môn học"
-              >
-                ←
-              </button>
-              <span className="brand-title">{subject.title}</span>
-              <span className="brand-badge">{subject.badge}</span>
-              {hasGuide ? (
-                <button
-                  type="button"
-                  className={`guide-top-btn${isGuide ? " active" : ""}`}
-                  onClick={() => handleSelectTab("guide")}
-                >
-                  Lý thuyết
-                  {totalGuideChapters > 0 ? (
-                    <span className="tab-count">{totalGuideChapters} chương</span>
-                  ) : null}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="layout-toggle-btn"
-                onClick={onToggleTabLayout}
-                title={
-                  tabLayout === "list"
-                    ? "Đổi thanh chọn đề sang dạng dropdown"
-                    : "Đổi thanh chọn đề sang dạng danh sách 1 dòng"
-                }
-              >
-                Đổi layout
-              </button>
-            </div>
+    <div className="workspace-shell">
+      <LeftNavSidebar
+        subject={subject}
+        hasGuide={hasGuide}
+        isGuide={isGuide}
+        totalGuideChapters={totalGuideChapters}
+        currentExam={currentExam}
+        hardcoreMode={hardcoreMode}
+        viewMode={prefs.viewMode}
+        wrongOnly={wrongOnly}
+        wrongCount={stats.wrong}
+        shuffleQuestions={prefs.shuffleQuestions}
+        shuffleOptions={prefs.shuffleOptions}
+        examHasTips={examHasTips}
+        showTips={prefs.showTips}
+        showAnswers={prefs.showAnswers}
+        tabLayout={tabLayout}
+        theme={theme}
+        onBackToHome={onBackToHome}
+        onSelectQuiz={handleSelectQuizMode}
+        onSelectGuide={() => handleSelectTab("guide")}
+        onToggleHardcore={handleToggleHardcore}
+        onToggleViewMode={handleToggleViewMode}
+        onToggleWrongOnly={handleToggleWrongOnly}
+        onToggleShuffleQuestions={handleToggleShuffleQuestions}
+        onToggleShuffleOptions={handleToggleShuffleOptions}
+        onToggleShowTips={handleToggleShowTips}
+        onToggleShowAnswers={handleToggleShowAnswers}
+        onResetExam={handleResetExam}
+        onToggleTabLayout={onToggleTabLayout}
+        onToggleTheme={onToggleTheme}
+      />
 
-            <div className="stats-bar">
-              {isGuide ? (
-                <span className="stat-item">
-                  {subject.guideLabel} <strong>{subject.guideSubject}</strong> {subject.guideExtra}
-                </span>
-              ) : hardcoreMode ? (
-                <>
-                  <span className="stat-item stat-hardcore">
-                    Chế độ: <strong>HARDCORE</strong>
-                  </span>
-                  <span className="stat-item stat-correct">
-                    Chuỗi đúng: <strong>{stats.correct}/{stats.total}</strong>
-                  </span>
+      <div className="app-main-shell">
+        <header className="topbar">
+          <div className="topbar-inner">
+            <div className={`topbar-main-bar layout-${tabLayout}`}>
+              <ExamTabsNav
+                items={tabItems}
+                activeId={activeExamId}
+                layout={tabLayout}
+                onSelect={handleSelectTab}
+              />
+
+              <div className="stats-bar">
+                {isGuide ? (
                   <span className="stat-item">
-                    Kỷ lục đề:{" "}
-                    <strong>
-                      {typeof currentBestMs === "number" && currentBestMs > 0
-                        ? formatDurationMs(currentBestMs)
-                        : "Chưa có"}
-                    </strong>
+                    {subject.guideLabel} <strong>{subject.guideSubject}</strong> {subject.guideExtra}
                   </span>
-                </>
-              ) : (
-                <>
-                  <span className="stat-item stat-correct">
-                    Đúng: <strong>{stats.correct}</strong>
-                  </span>
-                  <span className="stat-item stat-wrong">
-                    Sai: <strong>{stats.wrong}</strong>
-                  </span>
-                  <span className="stat-item">
-                    Đã làm: <strong>{stats.answered}/{stats.total}</strong>
-                  </span>
-                  <span className="stat-item">
-                    Chính xác: <strong>{stats.accuracyPercent}%</strong>
-                  </span>
-                </>
-              )}
+                ) : hardcoreMode && currentExam ? (
+                  <HardcoreHud
+                    answeredCorrect={stats.correct}
+                    totalQuestions={stats.total}
+                    status={hardcoreRun.status}
+                    runStartAt={hardcoreRun.startAt}
+                    finalElapsedMs={hardcoreRun.finalMs}
+                    bestMs={currentBestMs}
+                  />
+                ) : (
+                  <>
+                    <span className="stat-item stat-correct">
+                      Đúng: <strong>{stats.correct}</strong>
+                    </span>
+                    <span className="stat-item stat-wrong">
+                      Sai: <strong>{stats.wrong}</strong>
+                    </span>
+                    <span className="stat-item">
+                      Đã làm: <strong>{stats.answered}/{stats.total}</strong>
+                    </span>
+                    <span className="stat-item">
+                      Chính xác: <strong>{stats.accuracyPercent}%</strong>
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
-
-          <div className={`topbar-row topbar-row-tabs layout-${tabLayout}`}>
-            <ExamTabsNav
-              items={tabItems}
-              activeId={activeExamId}
-              layout={tabLayout}
-              onSelect={handleSelectTab}
-            />
-
-            <div className="toolbar-controls">
-              {!isGuide ? (
-                <>
-                  <button
-                    type="button"
-                    className={`chip-btn hardcore${hardcoreMode ? " active" : ""}`}
-                    disabled={!currentExam}
-                    onClick={handleToggleHardcore}
-                    title="Chế độ Hardcore: Đếm giờ kỷ lục nhanh nhất — sai 1 câu bắt buộc làm lại từ đầu"
-                  >
-                    Hardcore
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`chip-btn${prefs.viewMode === "list" ? " active" : ""}`}
-                    onClick={() =>
-                      updatePrefs((prev) => ({
-                        ...prev,
-                        viewMode: prev.viewMode === "single" ? "list" : "single",
-                      }))
-                    }
-                    title="Đổi chế độ hiển thị"
-                  >
-                    {prefs.viewMode === "single" ? "Chế độ: Từng câu" : "Chế độ: Danh sách"}
-                  </button>
-
-                  {!hardcoreMode ? (
-                    <button
-                      type="button"
-                      className={`chip-btn${wrongOnly ? " active" : ""}`}
-                      onClick={() => {
-                        setWrongOnly((prev) => !prev);
-                        setCurrentIndex(0);
-                      }}
-                      title="Chỉ hiện các câu đã chọn sai"
-                    >
-                      Câu sai ({stats.wrong})
-                    </button>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    className={`chip-btn${prefs.shuffleQuestions ? " active" : ""}`}
-                    onClick={() => {
-                      const nextShuffle = !prefs.shuffleQuestions;
-                      setQuestionOrderMap({});
-                      setCurrentIndex(0);
-                      updatePrefs((prev) => ({
-                        ...prev,
-                        shuffleQuestions: nextShuffle,
-                      }));
-                      if (hardcoreMode) {
-                        startFreshHardcoreRun(currentExam, { shuffleQuestions: nextShuffle });
-                      }
-                    }}
-                    title="Xáo trộn thứ tự câu hỏi"
-                  >
-                    Trộn câu
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`chip-btn${prefs.shuffleOptions ? " active" : ""}`}
-                    onClick={() => {
-                      const nextShuffleOpt = !prefs.shuffleOptions;
-                      setOptionOrderMap({});
-                      updatePrefs((prev) => ({
-                        ...prev,
-                        shuffleOptions: nextShuffleOpt,
-                      }));
-                      if (hardcoreMode) {
-                        startFreshHardcoreRun(currentExam, { shuffleOptions: nextShuffleOpt });
-                      }
-                    }}
-                    title="Xáo trộn vị trí đáp án A/B/C/D"
-                  >
-                    Trộn đáp án
-                  </button>
-
-                  {!hardcoreMode && examHasTips ? (
-                    <button
-                      type="button"
-                      className={`chip-btn tip-toggle${prefs.showTips ? " active" : ""}`}
-                      onClick={() =>
-                        updatePrefs((prev) => ({
-                          ...prev,
-                          showTips: !prev.showTips,
-                        }))
-                      }
-                      title="Hiện sẵn mẹo bắt từ khoá ngay dưới đề câu hỏi trước khi chọn đáp án"
-                    >
-                      Hiện mẹo
-                    </button>
-                  ) : null}
-
-                  {!hardcoreMode ? (
-                    <button
-                      type="button"
-                      className={`chip-btn reveal${prefs.showAnswers ? " active" : ""}`}
-                      onClick={() => {
-                        if (!prefs.showAnswers && wrongOnly && stats.wrong === 0) {
-                          setWrongOnly(false);
-                        }
-                        updatePrefs((prev) => ({
-                          ...prev,
-                          showAnswers: !prev.showAnswers,
-                        }));
-                      }}
-                      title="Hiện sẵn đáp án đúng và giải thích của bộ đề mà không cần chọn trước"
-                    >
-                      Xem kết quả
-                    </button>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    className="chip-btn danger"
-                    onClick={handleResetExam}
-                    title={
-                      hardcoreMode
-                        ? "Bắt đầu lại lượt Hardcore từ câu 1 (00:00.0)"
-                        : "Xoá kết quả đã làm của bộ đề hiện tại"
-                    }
-                  >
-                    Làm lại
-                  </button>
-                </>
-              ) : null}
-
-              <button
-                type="button"
-                className="chip-btn"
-                onClick={onToggleTheme}
-                title="Đổi giao diện Sáng / Tối"
-              >
-                {theme === "dark" ? "Giao diện: Sáng" : "Giao diện: Tối"}
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main className={`layout${!isGuide && prefs.viewMode === "single" ? " has-single-nav" : ""}`}>
-        <section className="questions-col">
           {!isGuide && hardcoreMode && currentExam && !isLoadingData && !loadError ? (
-            <HardcoreBanner
+            <div className="hc-topbar-progress" aria-hidden="true">
+              <div
+                className={`hc-topbar-progress-fill${
+                  hardcoreRun.status === "failed"
+                    ? " is-failed"
+                    : hardcoreRun.status === "won"
+                      ? " is-won"
+                      : ""
+                }`}
+                style={{
+                  width: `${
+                    stats.total > 0 ? Math.min(100, Math.round((stats.correct / stats.total) * 100)) : 0
+                  }%`,
+                }}
+              />
+            </div>
+          ) : null}
+        </header>
+
+        <main className={`layout${!isGuide && prefs.viewMode === "single" ? " has-single-nav" : ""}`}>
+        <section className="questions-col">
+          {!isGuide &&
+          hardcoreMode &&
+          hardcoreRun.status === "won" &&
+          currentExam &&
+          !isLoadingData &&
+          !loadError ? (
+            <HardcoreVictoryCard
               examTitle={currentExam.shortTitle}
-              answeredCorrect={stats.correct}
               totalQuestions={stats.total}
-              status={hardcoreRun.status}
-              runStartAt={hardcoreRun.startAt}
               finalElapsedMs={hardcoreRun.finalMs}
-              bestMs={currentBestMs}
               prevBestMs={hardcoreRun.prevBestMs}
               isNewRecord={hardcoreRun.isNewRecord}
-              failedQuestionNumber={hardcoreRun.failedQuestionNumber}
               onRestart={handleRestartHardcore}
             />
           ) : null}
@@ -934,7 +821,6 @@ function SubjectWorkspace({
                   className="nav-btn"
                   disabled={safeCurrentIndex === 0 || (hardcoreMode && hardcoreRun.status === "failed")}
                   onClick={() => {
-                    clearAutoAdvance();
                     setCurrentIndex((i) => Math.max(0, i - 1));
                     if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
@@ -952,7 +838,6 @@ function SubjectWorkspace({
                     (hardcoreMode && hardcoreRun.status === "failed")
                   }
                   onClick={() => {
-                    clearAutoAdvance();
                     setCurrentIndex((i) => Math.min(orderedQuestions.length - 1, i + 1));
                     if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
@@ -986,24 +871,24 @@ function SubjectWorkspace({
 
         <aside className={`sidebar${mobilePanelOpen ? " is-open" : ""}`}>
           <div className="sidebar-head">
-            <input
-              type="search"
-              className="search-input"
-              disabled={hardcoreMode}
-              placeholder={
-                hardcoreMode
-                  ? "Đang khoá tìm kiếm ở chế độ Hardcore..."
-                  : isGuide
-                    ? "Tìm trong lý thuyết..."
-                    : "Tìm từ khoá câu hỏi / đáp án..."
-              }
-              autoComplete="off"
-              value={hardcoreMode ? "" : searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentIndex(0);
-              }}
-            />
+            {hardcoreMode && !isGuide ? (
+              <div className="hc-sidebar-status">
+                <span className="hc-badge">HARDCORE</span>
+                <span>Sai 1 câu = Làm lại</span>
+              </div>
+            ) : (
+              <input
+                type="search"
+                className="search-input"
+                placeholder={isGuide ? "Tìm trong lý thuyết..." : "Tìm từ khoá câu hỏi / đáp án..."}
+                autoComplete="off"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentIndex(0);
+                }}
+              />
+            )}
 
             <button
               type="button"
@@ -1063,7 +948,6 @@ function SubjectWorkspace({
                       className={cls}
                       disabled={hardcoreMode && hardcoreRun.status === "failed"}
                       onClick={() => {
-                        clearAutoAdvance();
                         setCurrentIndex(idx);
                         setMobilePanelOpen(false);
                         if (prefs.viewMode === "list") {
@@ -1087,13 +971,14 @@ function SubjectWorkspace({
           </div>
         </aside>
       </main>
+      </div>
 
       {toast ? (
         <div className="status-toast" role="status" aria-live="polite">
           {toast}
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 
