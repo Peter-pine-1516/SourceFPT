@@ -10,9 +10,12 @@ export const QuestionCard = memo(function QuestionCard({
   pendingPicked,
   showAnswers = false,
   showTips = false,
+  isHardcore = false,
+  isLocked = false,
   isImageOpen,
   onSelectOption,
   onResetQuestion,
+  onHardcoreRestart,
   onToggleImage,
 }) {
   const attempt = question.attempt;
@@ -98,7 +101,7 @@ export const QuestionCard = memo(function QuestionCard({
               key={opt.origKey}
               type="button"
               className={cls}
-              disabled={isRevealed}
+              disabled={isRevealed || isLocked}
               onClick={() => onSelectOption(question, opt.origKey)}
             >
               <span className="opt-key">{opt.displayLabel}</span>
@@ -127,15 +130,26 @@ export const QuestionCard = memo(function QuestionCard({
             </div>
           ) : null}
           {explanation ? <div className="fb-explain">{explanation}</div> : null}
-          {attempt || imageUrl ? (
+          {(!isHardcore && attempt) ||
+          (isHardcore && attempt && !attempt.isCorrect && onHardcoreRestart) ||
+          imageUrl ? (
             <div className="fb-actions">
-              {attempt ? (
+              {!isHardcore && attempt ? (
                 <button
                   type="button"
                   className="text-link"
                   onClick={() => onResetQuestion(question.uid)}
                 >
                   Làm lại câu này
+                </button>
+              ) : null}
+              {isHardcore && attempt && !attempt.isCorrect && onHardcoreRestart ? (
+                <button
+                  type="button"
+                  className="hc-inline-restart-btn"
+                  onClick={onHardcoreRestart}
+                >
+                  Làm lại từ đầu (Enter / Space)
                 </button>
               ) : null}
               {imageUrl ? (

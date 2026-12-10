@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ExamTabsNav } from "./components/ExamTabsNav";
+import { formatDurationMs, HardcoreBanner } from "./components/HardcoreBanner";
 import { LandingPage } from "./components/LandingPage";
 import { QuestionCard } from "./components/QuestionCard";
 import { StudyGuide } from "./components/StudyGuide";
@@ -8,14 +9,18 @@ import {
   computeExamStats,
   getDisplayedOptions,
   getFilteredQuestions,
+  isAnswerMatch,
   parseStudyGuide,
   shuffleArray,
 } from "./lib/quiz";
 import {
+  getHardcoreStorageKey,
+  loadHardcoreRecords,
   loadProgress,
   loadSubjectPrefs,
   loadTabLayout,
   loadTheme,
+  saveHardcoreRecords,
   saveProgress,
   saveSubjectPrefs,
   saveTabLayout,
@@ -54,6 +59,18 @@ function SubjectWorkspace({
 }) {
   const [answers, setAnswers] = useState(() => loadProgress(subject));
   const [prefs, setPrefs] = useState(() => loadSubjectPrefs(subject));
+  const [hardcoreRecords, setHardcoreRecords] = useState(() => loadHardcoreRecords(subject));
+
+  const [hardcoreMode, setHardcoreMode] = useState(false);
+  const [hardcoreAnswers, setHardcoreAnswers] = useState({});
+  const [hardcoreRun, setHardcoreRun] = useState({
+    status: "running",
+    startAt: 0,
+    finalMs: 0,
+    isNewRecord: false,
+    prevBestMs: null,
+    failedQuestionNumber: null,
+  });
 
   const [bankData, setBankData] = useState(null);
   const [guideMarkdown, setGuideMarkdown] = useState("");
@@ -72,10 +89,24 @@ function SubjectWorkspace({
 
   const [toast, setToast] = useState("");
   const toastTimerRef = useRef(null);
+  const autoAdvanceTimerRef = useRef(null);
   const pendingRef = useRef(pendingByUid);
   pendingRef.current = pendingByUid;
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  const hardcoreAnswersRef = useRef(hardcoreAnswers);
+  hardcoreAnswersRef.current = hardcoreAnswers;
+  const hardcoreRunRef = useRef(hardcoreRun);
+  hardcoreRunRef.current = hardcoreRun;
+  const hardcoreRecordsRef = useRef(hardcoreRecords);
+  hardcoreRecordsRef.current = hardcoreRecords;
+
+  const clearAutoAdvance = useCallback(() => {
+    if (autoAdvanceTimerRef.current) {
+      clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+  }, []);
 
   const showToast = useCallback((message) => {
     setToast(message);
@@ -86,6 +117,7 @@ function SubjectWorkspace({
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
     };
   }, []);
 
@@ -135,9 +167,12 @@ function SubjectWorkspace({
 
   // Đồng bộ tiến độ tự động nếu mở nhiều tab trên cùng trình duyệt
   useEffect(() => {
+    const hcKey = getHardcoreStorageKey(subject);
     function handleStorageChange(e) {
       if (e.key === subject.progressKey) {
         setAnswers(loadProgress(subject));
+      } else if (e.key === hcKey) {
+        setHardcoreRecords(loadHardcoreRecords(subject));
       }
     }
     window.addEventListener("storage", handleStorageChange);
@@ -175,20 +210,26 @@ function SubjectWorkspace({
     return currentExam.questionUids.some((uid) => Boolean(bankData.questionsByUid.get(uid)?.tip));
   }, [bankData, currentExam]);
 
+  const effectiveAnswers = hardcoreMode ? hardcoreAnswers : answers;
+
   const stats = useMemo(() => {
     if (!bankData || !currentExam) {
       return { correct: 0, wrong: 0, answered: 0, total: 0, accuracyPercent: 0 };
     }
-    return computeExamStats(currentExam, bankData.questionsByUid, answers);
-  }, [bankData, currentExam, answers]);
+    return computeExamStats(currentExam, bankData.questionsByUid, effectiveAnswers);
+  }, [bankData, currentExam, effectiveAnswers]);
 
   const filteredQuestions = useMemo(() => {
     if (!bankData || !currentExam) return [];
-    return getFilteredQuestions(currentExam, bankData.questionsByUid, answers, {
-      wrongOnly,
-      searchQuery: deferredSearch,
-    });
-  }, [bankData, currentExam, answers, wrongOnly, deferredSearch]);
+    return getFilteredQuestions(
+      currentExam,
+      bankData.questionsByUid,
+      effectiveAnswers,
+      hardcoreMode
+        ? { wrongOnly: false, searchQuery: "" }
+        : { wrongOnly, searchQuery: deferredSearch }
+    );
+  }, [bankData, currentExam, effectiveAnswers, hardcoreMode, wrongOnly, deferredSearch]);
 
   const orderedQuestions = useMemo(() => {
     if (!prefs.shuffleQuestions || !currentExam) return filteredQuestions;
@@ -240,16 +281,196 @@ function SubjectWorkspace({
       ? 0
       : Math.min(currentIndex, orderedQuestions.length - 1);
 
+  const startFreshHardcoreRun = useCallback(
+    (examForRun, overrides = {}) => {
+      clearAutoAdvance();
+      const targetExam = examForRun || currentExam;
+      const shouldShuffleQ =
+        "shuffleQuestions" in overrides ? overrides.shuffleQuestions : prefs.shuffleQuestions;
+      const shouldShuffleOpt =
+        "shuffleOptions" in overrides ? overrides.shuffleOptions : prefs.shuffleOptions;
+
+      hardcoreAnswersRef.current = {};
+      setHardcoreAnswers({});
+      pendingRef.current = {};
+      setPendingByUid({});
+      setOpenImages({});
+      setCurrentIndex(0);
+
+      if (shouldShuffleQ && targetExam) {
+        setQuestionOrderMap((prev) => ({
+          ...prev,
+          [targetExam.id]: shuffleArray(targetExam.questionUids),
+        }));
+      }
+      if (shouldShuffleOpt && bankData) {
+        const nextOpts = {};
+        for (const [uid, q] of bankData.questionsByUid.entries()) {
+          nextOpts[uid] = shuffleArray(Object.keys(q.options).sort());
+        }
+        setOptionOrderMap(nextOpts);
+      }
+
+      const nextRun = {
+        status: "running",
+        startAt: Date.now(),
+        finalMs: 0,
+        isNewRecord: false,
+        prevBestMs: null,
+        failedQuestionNumber: null,
+      };
+      hardcoreRunRef.current = nextRun;
+      setHardcoreRun(nextRun);
+
+      if (window.scrollY > 80) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    [clearAutoAdvance, currentExam, prefs.shuffleQuestions, prefs.shuffleOptions, bankData]
+  );
+
+  const handleRestartHardcore = useCallback(() => {
+    startFreshHardcoreRun(currentExam);
+  }, [startFreshHardcoreRun, currentExam]);
+
+  const handleToggleHardcore = useCallback(() => {
+    if (hardcoreMode) {
+      clearAutoAdvance();
+      setHardcoreMode(false);
+      setPendingByUid({});
+      return;
+    }
+    setHardcoreMode(true);
+    setWrongOnly(false);
+    startFreshHardcoreRun(currentExam);
+  }, [hardcoreMode, clearAutoAdvance, startFreshHardcoreRun, currentExam]);
+
+  const commitQuestionAnswer = useCallback(
+    (q, picked) => {
+      if (!hardcoreMode) {
+        const nextAns = { ...answersRef.current, [q.uid]: picked };
+        saveProgress(subject, nextAns);
+        setAnswers(nextAns);
+        return;
+      }
+
+      const expected =
+        q.correctAnswer || bankData?.questionsByUid.get(q.uid)?.answer || [];
+      const correct = isAnswerMatch(expected, picked);
+      const nextHcAns = { ...hardcoreAnswersRef.current, [q.uid]: picked };
+      hardcoreAnswersRef.current = nextHcAns;
+      setHardcoreAnswers(nextHcAns);
+
+      const elapsedMs = Math.max(
+        100,
+        Date.now() - (hardcoreRunRef.current.startAt || Date.now())
+      );
+
+      if (!correct) {
+        clearAutoAdvance();
+        const failedIdx = orderedQuestions.findIndex((item) => item.uid === q.uid);
+        const failedRun = {
+          ...hardcoreRunRef.current,
+          status: "failed",
+          finalMs: elapsedMs,
+          failedQuestionNumber: failedIdx >= 0 ? failedIdx + 1 : null,
+        };
+        hardcoreRunRef.current = failedRun;
+        setHardcoreRun(failedRun);
+        return;
+      }
+
+      const totalInExam = currentExam ? currentExam.questionUids.length : 0;
+      let answeredCount = 0;
+      if (currentExam) {
+        for (const uid of currentExam.questionUids) {
+          if (Array.isArray(nextHcAns[uid]) && nextHcAns[uid].length > 0) {
+            answeredCount++;
+          }
+        }
+      }
+
+      if (totalInExam > 0 && answeredCount >= totalInExam) {
+        clearAutoAdvance();
+        const prevBest = hardcoreRecordsRef.current[currentExam.id]?.bestMs ?? null;
+        const isNewRecord = prevBest === null || elapsedMs < prevBest;
+        if (isNewRecord) {
+          const nextRecords = {
+            ...hardcoreRecordsRef.current,
+            [currentExam.id]: {
+              bestMs: elapsedMs,
+              achievedAt: Date.now(),
+              questionCount: totalInExam,
+            },
+          };
+          hardcoreRecordsRef.current = nextRecords;
+          setHardcoreRecords(nextRecords);
+          saveHardcoreRecords(subject, nextRecords);
+        }
+
+        const wonRun = {
+          ...hardcoreRunRef.current,
+          status: "won",
+          finalMs: elapsedMs,
+          isNewRecord,
+          prevBestMs: prevBest,
+          failedQuestionNumber: null,
+        };
+        hardcoreRunRef.current = wonRun;
+        setHardcoreRun(wonRun);
+        return;
+      }
+
+      if (prefs.viewMode === "single" && orderedQuestions.length > 0) {
+        const curIdx = orderedQuestions.findIndex((item) => item.uid === q.uid);
+        let nextIdx = -1;
+        for (let step = 1; step <= orderedQuestions.length; step++) {
+          const candidate = (Math.max(0, curIdx) + step) % orderedQuestions.length;
+          const candUid = orderedQuestions[candidate]?.uid;
+          if (candUid && !nextHcAns[candUid]) {
+            nextIdx = candidate;
+            break;
+          }
+        }
+        if (nextIdx >= 0) {
+          clearAutoAdvance();
+          autoAdvanceTimerRef.current = setTimeout(() => {
+            autoAdvanceTimerRef.current = null;
+            if (hardcoreRunRef.current.status === "running") {
+              setCurrentIndex(nextIdx);
+              if (window.scrollY > 120) {
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            }
+          }, 220);
+        }
+      }
+    },
+    [
+      hardcoreMode,
+      subject,
+      bankData,
+      clearAutoAdvance,
+      orderedQuestions,
+      currentExam,
+      prefs.viewMode,
+    ]
+  );
+
   const handleSelectOption = useCallback(
     (q, origKey) => {
-      if (q.attempt || prefs.showAnswers) return;
+      if (q.attempt) return;
+      if (hardcoreMode) {
+        if (hardcoreRunRef.current.status !== "running") return;
+      } else if (prefs.showAnswers) {
+        return;
+      }
+
       const need = q.chooseCount || 1;
 
       if (need === 1) {
         const picked = [String(origKey).trim().toUpperCase()];
-        const nextAns = { ...answersRef.current, [q.uid]: picked };
-        saveProgress(subject, nextAns);
-        setAnswers(nextAns);
+        commitQuestionAnswer(q, picked);
         return;
       }
 
@@ -267,16 +488,14 @@ function SubjectWorkspace({
         new Set(arr.map((s) => String(s).trim().toUpperCase()))
       ).sort();
 
-      const nextAns = { ...answersRef.current, [q.uid]: normalized };
-      saveProgress(subject, nextAns);
-      setAnswers(nextAns);
       setPendingByUid((prev) => {
         const nextPending = { ...prev };
         delete nextPending[q.uid];
         return nextPending;
       });
+      commitQuestionAnswer(q, normalized);
     },
-    [subject, prefs.showAnswers]
+    [hardcoreMode, prefs.showAnswers, commitQuestionAnswer]
   );
 
   const handleResetQuestion = useCallback(
@@ -300,6 +519,11 @@ function SubjectWorkspace({
   }, []);
 
   const handleResetExam = useCallback(() => {
+    if (hardcoreMode) {
+      startFreshHardcoreRun(currentExam);
+      showToast("Đã bắt đầu lại lượt Hardcore từ đầu.");
+      return;
+    }
     if (!currentExam || stats.answered === 0) return;
     if (!window.confirm(`Xoá kết quả đã làm (${stats.answered} câu) của "${currentExam.title}"?`)) {
       return;
@@ -315,21 +539,34 @@ function SubjectWorkspace({
     setWrongOnly(false);
     setCurrentIndex(0);
     showToast(`Đã đặt lại tiến độ của "${currentExam.shortTitle}".`);
-  }, [subject, currentExam, stats.answered, showToast]);
+  }, [hardcoreMode, startFreshHardcoreRun, subject, currentExam, stats.answered, showToast]);
 
-  // Phím tắt 1-4 / A-D và Trái / Phải ở chế độ từng câu
+  // Phím tắt 1-4 / A-D, Trái / Phải và Enter/Space làm lại nhanh trong Hardcore
   useEffect(() => {
-    if (activeExamId === "guide" || prefs.viewMode !== "single") return;
+    if (activeExamId === "guide") return;
 
     function handleKeyDown(e) {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      const tag = e.target ? e.target.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (hardcoreMode && hardcoreRun.status !== "running") {
+        const isEnabledButton = tag === "BUTTON" && !e.target.disabled;
+        if ((e.key === "Enter" || e.key === " ") && !isEnabledButton) {
+          e.preventDefault();
+          startFreshHardcoreRun(currentExam);
+        }
+        return;
+      }
+
+      if (prefs.viewMode !== "single") return;
       if (orderedQuestions.length === 0) return;
       const q = orderedQuestions[safeCurrentIndex];
       if (!q) return;
 
       const key = e.key.toUpperCase();
       const dispOpts = getDisplayedOptions(q, prefs.shuffleOptions, optionOrderMap);
-      if (!prefs.showAnswers && key in KEY_TO_INDEX && dispOpts[KEY_TO_INDEX[key]]) {
+      const canAnswer = hardcoreMode ? hardcoreRun.status === "running" : !prefs.showAnswers;
+      if (canAnswer && key in KEY_TO_INDEX && dispOpts[KEY_TO_INDEX[key]]) {
         e.preventDefault();
         handleSelectOption(q, dispOpts[KEY_TO_INDEX[key]].origKey);
         return;
@@ -338,11 +575,13 @@ function SubjectWorkspace({
       if (e.key === "ArrowRight" || e.key === " ") {
         if (safeCurrentIndex < orderedQuestions.length - 1) {
           e.preventDefault();
+          clearAutoAdvance();
           setCurrentIndex(safeCurrentIndex + 1);
         }
       } else if (e.key === "ArrowLeft") {
         if (safeCurrentIndex > 0) {
           e.preventDefault();
+          clearAutoAdvance();
           setCurrentIndex(safeCurrentIndex - 1);
         }
       }
@@ -352,6 +591,11 @@ function SubjectWorkspace({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [
     activeExamId,
+    hardcoreMode,
+    hardcoreRun.status,
+    startFreshHardcoreRun,
+    currentExam,
+    clearAutoAdvance,
     prefs.viewMode,
     prefs.shuffleOptions,
     prefs.showAnswers,
@@ -378,13 +622,24 @@ function SubjectWorkspace({
   const handleSelectTab = useCallback(
     (tabId) => {
       updatePrefs({ examId: tabId });
-      if (tabId !== "guide") {
-        setCurrentIndex(0);
-        setWrongOnly(false);
+      if (tabId === "guide") {
+        if (hardcoreMode) {
+          clearAutoAdvance();
+          setHardcoreMode(false);
+        }
+        return;
+      }
+      setCurrentIndex(0);
+      setWrongOnly(false);
+      if (hardcoreMode) {
+        const nextExam = bankData?.exams.find((e) => e.id === tabId) || null;
+        startFreshHardcoreRun(nextExam);
       }
     },
-    [updatePrefs]
+    [updatePrefs, hardcoreMode, clearAutoAdvance, bankData, startFreshHardcoreRun]
   );
+
+  const currentBestMs = currentExam ? hardcoreRecords[currentExam.id]?.bestMs ?? null : null;
 
   useEffect(() => {
     setMobilePanelOpen(false);
@@ -438,6 +693,23 @@ function SubjectWorkspace({
                 <span className="stat-item">
                   {subject.guideLabel} <strong>{subject.guideSubject}</strong> {subject.guideExtra}
                 </span>
+              ) : hardcoreMode ? (
+                <>
+                  <span className="stat-item stat-hardcore">
+                    Chế độ: <strong>HARDCORE</strong>
+                  </span>
+                  <span className="stat-item stat-correct">
+                    Chuỗi đúng: <strong>{stats.correct}/{stats.total}</strong>
+                  </span>
+                  <span className="stat-item">
+                    Kỷ lục đề:{" "}
+                    <strong>
+                      {typeof currentBestMs === "number" && currentBestMs > 0
+                        ? formatDurationMs(currentBestMs)
+                        : "Chưa có"}
+                    </strong>
+                  </span>
+                </>
               ) : (
                 <>
                   <span className="stat-item stat-correct">
@@ -470,6 +742,16 @@ function SubjectWorkspace({
                 <>
                   <button
                     type="button"
+                    className={`chip-btn hardcore${hardcoreMode ? " active" : ""}`}
+                    disabled={!currentExam}
+                    onClick={handleToggleHardcore}
+                    title="Chế độ Hardcore: Đếm giờ kỷ lục nhanh nhất — sai 1 câu bắt buộc làm lại từ đầu"
+                  >
+                    Hardcore
+                  </button>
+
+                  <button
+                    type="button"
                     className={`chip-btn${prefs.viewMode === "list" ? " active" : ""}`}
                     onClick={() =>
                       updatePrefs((prev) => ({
@@ -482,28 +764,34 @@ function SubjectWorkspace({
                     {prefs.viewMode === "single" ? "Chế độ: Từng câu" : "Chế độ: Danh sách"}
                   </button>
 
-                  <button
-                    type="button"
-                    className={`chip-btn${wrongOnly ? " active" : ""}`}
-                    onClick={() => {
-                      setWrongOnly((prev) => !prev);
-                      setCurrentIndex(0);
-                    }}
-                    title="Chỉ hiện các câu đã chọn sai"
-                  >
-                    Câu sai ({stats.wrong})
-                  </button>
+                  {!hardcoreMode ? (
+                    <button
+                      type="button"
+                      className={`chip-btn${wrongOnly ? " active" : ""}`}
+                      onClick={() => {
+                        setWrongOnly((prev) => !prev);
+                        setCurrentIndex(0);
+                      }}
+                      title="Chỉ hiện các câu đã chọn sai"
+                    >
+                      Câu sai ({stats.wrong})
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
                     className={`chip-btn${prefs.shuffleQuestions ? " active" : ""}`}
                     onClick={() => {
+                      const nextShuffle = !prefs.shuffleQuestions;
                       setQuestionOrderMap({});
                       setCurrentIndex(0);
                       updatePrefs((prev) => ({
                         ...prev,
-                        shuffleQuestions: !prev.shuffleQuestions,
+                        shuffleQuestions: nextShuffle,
                       }));
+                      if (hardcoreMode) {
+                        startFreshHardcoreRun(currentExam, { shuffleQuestions: nextShuffle });
+                      }
                     }}
                     title="Xáo trộn thứ tự câu hỏi"
                   >
@@ -514,18 +802,22 @@ function SubjectWorkspace({
                     type="button"
                     className={`chip-btn${prefs.shuffleOptions ? " active" : ""}`}
                     onClick={() => {
+                      const nextShuffleOpt = !prefs.shuffleOptions;
                       setOptionOrderMap({});
                       updatePrefs((prev) => ({
                         ...prev,
-                        shuffleOptions: !prev.shuffleOptions,
+                        shuffleOptions: nextShuffleOpt,
                       }));
+                      if (hardcoreMode) {
+                        startFreshHardcoreRun(currentExam, { shuffleOptions: nextShuffleOpt });
+                      }
                     }}
                     title="Xáo trộn vị trí đáp án A/B/C/D"
                   >
                     Trộn đáp án
                   </button>
 
-                  {examHasTips ? (
+                  {!hardcoreMode && examHasTips ? (
                     <button
                       type="button"
                       className={`chip-btn tip-toggle${prefs.showTips ? " active" : ""}`}
@@ -541,28 +833,34 @@ function SubjectWorkspace({
                     </button>
                   ) : null}
 
-                  <button
-                    type="button"
-                    className={`chip-btn reveal${prefs.showAnswers ? " active" : ""}`}
-                    onClick={() => {
-                      if (!prefs.showAnswers && wrongOnly && stats.wrong === 0) {
-                        setWrongOnly(false);
-                      }
-                      updatePrefs((prev) => ({
-                        ...prev,
-                        showAnswers: !prev.showAnswers,
-                      }));
-                    }}
-                    title="Hiện sẵn đáp án đúng và giải thích của bộ đề mà không cần chọn trước"
-                  >
-                    Xem kết quả
-                  </button>
+                  {!hardcoreMode ? (
+                    <button
+                      type="button"
+                      className={`chip-btn reveal${prefs.showAnswers ? " active" : ""}`}
+                      onClick={() => {
+                        if (!prefs.showAnswers && wrongOnly && stats.wrong === 0) {
+                          setWrongOnly(false);
+                        }
+                        updatePrefs((prev) => ({
+                          ...prev,
+                          showAnswers: !prev.showAnswers,
+                        }));
+                      }}
+                      title="Hiện sẵn đáp án đúng và giải thích của bộ đề mà không cần chọn trước"
+                    >
+                      Xem kết quả
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
                     className="chip-btn danger"
                     onClick={handleResetExam}
-                    title="Xoá kết quả đã làm của bộ đề hiện tại"
+                    title={
+                      hardcoreMode
+                        ? "Bắt đầu lại lượt Hardcore từ câu 1 (00:00.0)"
+                        : "Xoá kết quả đã làm của bộ đề hiện tại"
+                    }
                   >
                     Làm lại
                   </button>
@@ -584,6 +882,22 @@ function SubjectWorkspace({
 
       <main className={`layout${!isGuide && prefs.viewMode === "single" ? " has-single-nav" : ""}`}>
         <section className="questions-col">
+          {!isGuide && hardcoreMode && currentExam && !isLoadingData && !loadError ? (
+            <HardcoreBanner
+              examTitle={currentExam.shortTitle}
+              answeredCorrect={stats.correct}
+              totalQuestions={stats.total}
+              status={hardcoreRun.status}
+              runStartAt={hardcoreRun.startAt}
+              finalElapsedMs={hardcoreRun.finalMs}
+              bestMs={currentBestMs}
+              prevBestMs={hardcoreRun.prevBestMs}
+              isNewRecord={hardcoreRun.isNewRecord}
+              failedQuestionNumber={hardcoreRun.failedQuestionNumber}
+              onRestart={handleRestartHardcore}
+            />
+          ) : null}
+
           {isLoadingData ? (
             <div className="empty-state">Đang tải dữ liệu ôn tập...</div>
           ) : loadError ? (
@@ -604,19 +918,23 @@ function SubjectWorkspace({
                   optionOrderMap
                 )}
                 pendingPicked={pendingByUid[orderedQuestions[safeCurrentIndex].uid]}
-                showAnswers={prefs.showAnswers}
-                showTips={prefs.showTips}
+                showAnswers={!hardcoreMode && prefs.showAnswers}
+                showTips={!hardcoreMode && prefs.showTips}
+                isHardcore={hardcoreMode}
+                isLocked={hardcoreMode && hardcoreRun.status !== "running"}
                 isImageOpen={Boolean(openImages[orderedQuestions[safeCurrentIndex].uid])}
                 onSelectOption={handleSelectOption}
                 onResetQuestion={handleResetQuestion}
+                onHardcoreRestart={handleRestartHardcore}
                 onToggleImage={handleToggleImage}
               />
               <div className="single-nav">
                 <button
                   type="button"
                   className="nav-btn"
-                  disabled={safeCurrentIndex === 0}
+                  disabled={safeCurrentIndex === 0 || (hardcoreMode && hardcoreRun.status === "failed")}
                   onClick={() => {
+                    clearAutoAdvance();
                     setCurrentIndex((i) => Math.max(0, i - 1));
                     if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
@@ -629,8 +947,12 @@ function SubjectWorkspace({
                 <button
                   type="button"
                   className="nav-btn"
-                  disabled={safeCurrentIndex >= orderedQuestions.length - 1}
+                  disabled={
+                    safeCurrentIndex >= orderedQuestions.length - 1 ||
+                    (hardcoreMode && hardcoreRun.status === "failed")
+                  }
                   onClick={() => {
+                    clearAutoAdvance();
                     setCurrentIndex((i) => Math.min(orderedQuestions.length - 1, i + 1));
                     if (window.scrollY > 120) window.scrollTo({ top: 0, behavior: "smooth" });
                   }}
@@ -648,11 +970,14 @@ function SubjectWorkspace({
                 totalInList={orderedQuestions.length}
                 displayedOptions={getDisplayedOptions(q, prefs.shuffleOptions, optionOrderMap)}
                 pendingPicked={pendingByUid[q.uid]}
-                showAnswers={prefs.showAnswers}
-                showTips={prefs.showTips}
+                showAnswers={!hardcoreMode && prefs.showAnswers}
+                showTips={!hardcoreMode && prefs.showTips}
+                isHardcore={hardcoreMode}
+                isLocked={hardcoreMode && hardcoreRun.status !== "running"}
                 isImageOpen={Boolean(openImages[q.uid])}
                 onSelectOption={handleSelectOption}
                 onResetQuestion={handleResetQuestion}
+                onHardcoreRestart={handleRestartHardcore}
                 onToggleImage={handleToggleImage}
               />
             ))
@@ -664,9 +989,16 @@ function SubjectWorkspace({
             <input
               type="search"
               className="search-input"
-              placeholder={isGuide ? "Tìm trong lý thuyết..." : "Tìm từ khoá câu hỏi / đáp án..."}
+              disabled={hardcoreMode}
+              placeholder={
+                hardcoreMode
+                  ? "Đang khoá tìm kiếm ở chế độ Hardcore..."
+                  : isGuide
+                    ? "Tìm trong lý thuyết..."
+                    : "Tìm từ khoá câu hỏi / đáp án..."
+              }
               autoComplete="off"
-              value={searchQuery}
+              value={hardcoreMode ? "" : searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setCurrentIndex(0);
@@ -729,7 +1061,9 @@ function SubjectWorkspace({
                       key={q.uid}
                       type="button"
                       className={cls}
+                      disabled={hardcoreMode && hardcoreRun.status === "failed"}
                       onClick={() => {
+                        clearAutoAdvance();
                         setCurrentIndex(idx);
                         setMobilePanelOpen(false);
                         if (prefs.viewMode === "list") {

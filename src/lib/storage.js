@@ -139,3 +139,26 @@ export function loadSubjectPrefs(subject) {
 export function saveSubjectPrefs(subject, prefs) {
   return writeJson(subject.prefsKey, prefs);
 }
+
+export function getHardcoreStorageKey(subject) {
+  return subject.hardcoreKey || `${subject.progressKey}_hardcore_v1`;
+}
+
+export function loadHardcoreRecords(subject) {
+  const key = getHardcoreStorageKey(subject);
+  const saved = readJson(key, null);
+  if (
+    saved &&
+    typeof saved.records === "object" &&
+    saved.records !== null &&
+    !Array.isArray(saved.records)
+  ) {
+    return saved.records;
+  }
+  return {};
+}
+
+export function saveHardcoreRecords(subject, records) {
+  const key = getHardcoreStorageKey(subject);
+  return writeJson(key, { records });
+}
