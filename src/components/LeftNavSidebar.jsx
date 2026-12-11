@@ -133,6 +133,8 @@ export const LeftNavSidebar = memo(function LeftNavSidebar({
   showAnswers,
   tabLayout,
   theme,
+  collapsed = false,
+  onToggleCollapse,
   onBackToHome,
   onSelectQuiz,
   onSelectGuide,
@@ -148,7 +150,7 @@ export const LeftNavSidebar = memo(function LeftNavSidebar({
   onToggleTheme,
 }) {
   return (
-    <aside className="ig-nav" aria-label="Menu chức năng">
+    <aside className={`ig-nav${collapsed ? " is-collapsed" : ""}`} aria-label="Menu chức năng">
       <div className="ig-nav-brand">
         <button
           type="button"
@@ -163,6 +165,15 @@ export const LeftNavSidebar = memo(function LeftNavSidebar({
           <span className="brand-title">{subject.title}</span>
           <span className="ig-brand-sub">{subject.badge}</span>
         </div>
+        <button
+          type="button"
+          className="ig-collapse-btn"
+          onClick={onToggleCollapse}
+          title={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
+          aria-label={collapsed ? "Mở rộng thanh chức năng" : "Thu gọn thanh chức năng"}
+        >
+          {collapsed ? "»" : "«"}
+        </button>
         <div className="ig-brand-mobile-actions">
           <button
             type="button"

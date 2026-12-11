@@ -104,29 +104,90 @@ button, input, select {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 232px;
+  width: 200px;
   z-index: 40;
   background: var(--surface);
   border-right: 1px solid var(--border);
-  padding: 18px 12px 16px;
+  padding: 14px 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+  transition: width 0.16s ease, padding 0.16s ease;
 }
 
 .ig-nav-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 6px 10px;
+  gap: 8px;
+  padding: 2px 4px 10px;
   border-bottom: 1px solid var(--border);
 }
 
 .ig-brand-text {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+.ig-collapse-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.ig-collapse-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.ig-nav.is-collapsed {
+  width: 64px;
+  padding: 14px 8px 12px;
+  align-items: center;
+}
+
+.ig-nav.is-collapsed .ig-nav-brand {
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 10px;
+  width: 100%;
+}
+
+.ig-nav.is-collapsed .ig-brand-text,
+.ig-nav.is-collapsed .ig-nav-label,
+.ig-nav.is-collapsed .ig-nav-pill {
+  display: none;
+}
+
+.ig-nav.is-collapsed .ig-nav-list,
+.ig-nav.is-collapsed .ig-nav-footer {
+  width: 100%;
+  align-items: center;
+}
+
+.ig-nav.is-collapsed .ig-nav-item {
+  justify-content: center;
+  padding: 9px;
+  width: 42px;
+  height: 42px;
+}
+
+.ig-nav.is-collapsed .ig-nav-divider {
+  width: 28px;
 }
 
 .ig-brand-sub {
@@ -192,13 +253,13 @@ button, input, select {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -289,8 +350,13 @@ button, input, select {
 }
 
 .app-main-shell {
-  margin-left: 232px;
+  margin-left: 200px;
   min-width: 0;
+  transition: margin-left 0.16s ease;
+}
+
+.workspace-shell.nav-collapsed .app-main-shell {
+  margin-left: 64px;
 }
 
 .topbar {
@@ -1548,6 +1614,10 @@ button, input, select {
 
   .ig-nav-brand {
     padding: 0 0 8px;
+  }
+
+  .ig-collapse-btn {
+    display: none;
   }
 
   .ig-brand-mobile-actions {

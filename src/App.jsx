@@ -17,11 +17,13 @@ import {
 import {
   getHardcoreStorageKey,
   loadHardcoreRecords,
+  loadNavCollapsed,
   loadProgress,
   loadSubjectPrefs,
   loadTabLayout,
   loadTheme,
   saveHardcoreRecords,
+  saveNavCollapsed,
   saveProgress,
   saveSubjectPrefs,
   saveTabLayout,
@@ -87,6 +89,7 @@ function SubjectWorkspace({
   const [questionOrderMap, setQuestionOrderMap] = useState({});
   const [optionOrderMap, setOptionOrderMap] = useState({});
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(() => loadNavCollapsed());
 
   const [toast, setToast] = useState("");
   const toastTimerRef = useRef(null);
@@ -669,8 +672,16 @@ function SubjectWorkspace({
     setMobilePanelOpen(false);
   }, [activeExamId]);
 
+  const handleToggleNavCollapsed = useCallback(() => {
+    setNavCollapsed((prev) => {
+      const next = !prev;
+      saveNavCollapsed(next);
+      return next;
+    });
+  }, []);
+
   return (
-    <div className="workspace-shell">
+    <div className={`workspace-shell${navCollapsed ? " nav-collapsed" : ""}`}>
       <LeftNavSidebar
         subject={subject}
         hasGuide={hasGuide}
@@ -688,6 +699,8 @@ function SubjectWorkspace({
         showAnswers={prefs.showAnswers}
         tabLayout={tabLayout}
         theme={theme}
+        collapsed={navCollapsed}
+        onToggleCollapse={handleToggleNavCollapsed}
         onBackToHome={onBackToHome}
         onSelectQuiz={handleSelectQuizMode}
         onSelectGuide={() => handleSelectTab("guide")}

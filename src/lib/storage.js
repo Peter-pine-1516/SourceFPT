@@ -1,5 +1,6 @@
 export const THEME_KEY = "quiz_theme_v1";
 export const TAB_LAYOUT_KEY = "quiz_tab_layout_v1";
+export const NAV_COLLAPSED_KEY = "quiz_nav_collapsed_v1";
 
 const LEGACY_SESSION_KEY = "prm393_session_v1";
 const LEGACY_THEME_KEY = "prm393_theme_v1";
@@ -71,6 +72,23 @@ export function loadTabLayout() {
 export function saveTabLayout(layout) {
   try {
     localStorage.setItem(TAB_LAYOUT_KEY, layout === "dropdown" ? "dropdown" : "list");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadNavCollapsed() {
+  try {
+    return localStorage.getItem(NAV_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveNavCollapsed(collapsed) {
+  try {
+    localStorage.setItem(NAV_COLLAPSED_KEY, collapsed ? "1" : "0");
     return true;
   } catch {
     return false;
